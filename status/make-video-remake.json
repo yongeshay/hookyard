@@ -1,0 +1,316 @@
+{
+ "base_video": {
+  "attempts": [
+   []
+  ],
+  "cards": [
+   {
+    "end": 11.767,
+    "item": 3,
+    "label": "Guide within 14 days",
+    "mode": "card",
+    "start": 8.567
+   }
+  ],
+  "duration_s": 20.966,
+  "edit_timings": {
+   "assemble": {
+    "cpu_s": 0.74,
+    "wall_s": 0.69
+   },
+   "broll_music_plan": {
+    "cpu_s": 0.0,
+    "wall_s": 0.0
+   },
+   "cut_and_audio": {
+    "cpu_s": 0.78,
+    "wall_s": 0.74
+   },
+   "gates": {
+    "cpu_s": 10.08,
+    "wall_s": 5.26
+   },
+   "render_body_segment": {
+    "cpu_s": 18.01,
+    "wall_s": 5.21
+   },
+   "render_hook_segment": {
+    "cpu_s": 1.96,
+    "wall_s": 0.75
+   },
+   "whisper": {
+    "cpu_s": 5.99,
+    "wall_s": 3.01
+   }
+  },
+  "failed_gates": [],
+  "framing": [
+   0.525,
+   0.4091,
+   1.0
+  ],
+  "gates": {
+   "ai_label": true,
+   "audio_not_clipping": true,
+   "audio_present": true,
+   "captions_clear_of_product": true,
+   "captions_coverage": true,
+   "captions_in_safe_area": true,
+   "duration": true,
+   "file_ok": true,
+   "file_size": true,
+   "loudness": true,
+   "notices": true,
+   "resolution_fps": true
+  },
+  "gates_ok": true,
+  "measured": {
+   "audio": {
+    "clipped": 0,
+    "lufs": -16.3,
+    "mean_db": -16.5,
+    "peak_db": -2.26,
+    "samples": 1006592
+   },
+   "captions": {
+    "bbox": [
+     176,
+     1110,
+     906,
+     1260
+    ],
+    "clear_of_product": true,
+    "coverage": 1.0,
+    "in_safe": true,
+    "product_overlaps": [],
+    "words_heard": 73,
+    "words_matched": 73
+   },
+   "label_box": [
+    86,
+    250,
+    520,
+    284
+   ],
+   "notices": {
+    "boxes": {
+     "disclaimer": [
+      280,
+      1492,
+      798,
+      1518
+     ],
+     "spec_label": [
+      88,
+      334,
+      678,
+      354
+     ]
+    },
+    "ok": true,
+    "problems": [],
+    "required": [
+     "spec_label",
+     "disclaimer"
+    ]
+   }
+  },
+  "notices": [
+   {
+    "kind": "spec_label",
+    "text": "SPEC TEST \u00b7 not affiliated with the brand"
+   },
+   {
+    "kind": "disclaimer",
+    "text": "Results vary. Not a medical service."
+   }
+  ],
+  "spec_test": true,
+  "wer": 0.0274
+ },
+ "claims_check": {
+  "ok": true,
+  "reasons": []
+ },
+ "database": "not used",
+ "error_classes": [],
+ "estimate": {
+  "film_jobs_min": [
+   27.3,
+   25.9
+  ],
+  "film_min_billed": 54,
+  "finish_min": 9.0,
+  "footage_s": 23.8,
+  "prepare_min": 6.0,
+  "s_per_footage_s": 110.0,
+  "total_runner_min": 69.0
+ },
+ "face": {
+  "cx": 0.525,
+  "cy": 0.4091,
+  "h": 0.2464
+ },
+ "finish_wall_s": 22.7,
+ "finished_at": "2026-12-11T22:09:46.609416+00:00",
+ "footage_s": 23.8,
+ "gates_ok": true,
+ "github": {
+  "ref": "presenter-motion",
+  "run_id": "48883938949",
+  "sha": "fa8b24aee28083b183a2f09d9d823ae230f07c9a"
+ },
+ "modal": "not used",
+ "mode": "remake",
+ "ok": true,
+ "presenter": {
+  "clips": 5,
+  "compute_s": 1039.0,
+  "compute_s_per_footage_s": 43.7,
+  "engine": "talkinghead-local-realtime",
+  "footage_filmed_s": 23.8,
+  "model_load_s": [
+   0.92,
+   1.25
+  ],
+  "nproc": [
+   4,
+   4
+  ],
+  "per_clip": [
+   {
+    "footage_s": 6.361,
+    "frames": 159,
+    "key": "c1",
+    "s_per_footage_s": 38.88,
+    "timings": {
+     "blend_encode_s": 2.83,
+     "infer_s": 244.45,
+     "load_s": 0.92,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 247.31,
+     "timeline_motion_s": 12.75
+    }
+   },
+   {
+    "footage_s": 3.2,
+    "frames": 80,
+    "key": "c4",
+    "s_per_footage_s": 38.54,
+    "timings": {
+     "blend_encode_s": 1.44,
+     "infer_s": 121.84,
+     "load_s": 0.92,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 123.32,
+     "timeline_motion_s": 12.75
+    }
+   },
+   {
+    "footage_s": 2.72,
+    "frames": 68,
+    "key": "c0",
+    "s_per_footage_s": 38.28,
+    "timings": {
+     "blend_encode_s": 1.23,
+     "infer_s": 102.86,
+     "load_s": 0.92,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 104.13,
+     "timeline_motion_s": 12.75
+    }
+   },
+   {
+    "footage_s": 6.2,
+    "frames": 155,
+    "key": "c2",
+    "s_per_footage_s": 45.24,
+    "timings": {
+     "blend_encode_s": 3.45,
+     "infer_s": 277.01,
+     "load_s": 1.25,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 280.5,
+     "timeline_motion_s": 18.61
+    }
+   },
+   {
+    "footage_s": 5.321,
+    "frames": 133,
+    "key": "c3",
+    "s_per_footage_s": 45.53,
+    "timings": {
+     "blend_encode_s": 3.0,
+     "infer_s": 239.21,
+     "load_s": 1.25,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 242.26,
+     "timeline_motion_s": 18.61
+    }
+   }
+  ],
+  "presenter": "h01",
+  "route": "local_motion (GitHub Actions CPU, no Modal)",
+  "shards": 2
+ },
+ "remake": "sample-spec-test-1",
+ "runner_minutes": {
+  "film_billed": 21,
+  "jobs": {
+   "film-0": {
+    "billed_min": 10,
+    "wall_min": 9.35
+   },
+   "film-1": {
+    "billed_min": 11,
+    "wall_min": 10.73
+   },
+   "finish": {
+    "billed_min": 3,
+    "wall_min": 2.11
+   },
+   "prepare": {
+    "billed_min": 2,
+    "wall_min": 1.62
+   }
+  },
+  "note": "finish job measured up to the report step; billing rounds each job up to the minute",
+  "total_billed": 26
+ },
+ "samples": {
+  "files": {
+   "video-sample-motion-contact.jpg": 176288,
+   "video-sample-motion.mp4": 4512465
+  },
+  "folder": "real/sample-spec-test"
+ },
+ "sandbox": true,
+ "script_id": 1,
+ "slug": "sample-spec-test",
+ "started_at": "2026-12-11T21:56:20.470123+00:00",
+ "step": "remake-finish",
+ "sync_score": {
+  "best_lag_frames": 1,
+  "face_found_fraction": 1.0,
+  "frames": 595,
+  "method": "mouth-opening vs audio-loudness correlation (MediaPipe Face Mesh); weak proxy, see ci/m3_sync_score.py",
+  "mouth_motion_std": 0.015,
+  "null_r": 0.138,
+  "pass": true,
+  "sync_r": 0.324
+ },
+ "voice": {
+  "duration_s": 23.8,
+  "original_s": null,
+  "synth_s": 20.4,
+  "text": "Check your skincare routine against a written guide. You want to understand why some steps feel different. You look for a way to ground your choices. You seek out structured guidance. The guide includes a simple morning and evening routine. You upload photos and receive your guide within 14 days. You get an updated guide each year. Membership is yearly and you can cancel anytime. See how the guide works at lumavale dot example.",
+  "voice_id": "bf_emma"
+ },
+ "wall_s": 20.6,
+ "workflow": "make-video"
+}
