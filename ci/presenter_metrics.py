@@ -14,7 +14,7 @@ the talkinghead weights and in Google's MediaPipe model list) gives 478 landmark
   frames = one blink; per minute too (people blink about 10 to 20 times a minute when talking).
 - mouth: inner-lip gap divided by the inter-ocular distance (so head distance does not change it); amplitude = 95th
   minus 5th percentile, plus the peak. Correlation with the voice's loudness (RMS per 40 ms) at the best lag within
-  +-4 frames, against a chance level from shifted audio: ci/m3_sync_score.py `score_series` (its weaknesses apply: a
+  +-4 frames (at the clip's own frame rate), against a chance level from shifted audio: ci/m3_sync_score.py `score_series` (its weaknesses apply: a
   loud "m" is a closed mouth, so even perfect lip-sync gives r of only ~0.3 to 0.6).
 - identity stability (landmark shape, no face-recognition model): the face's rigid points (eye corners, nose bridge,
   brow ends, face outline above the jaw) Procrustes-aligned to the source portrait's; RMS residual in % of the
@@ -36,6 +36,7 @@ import math
 import os
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 
@@ -57,6 +58,7 @@ class Landmarker:
         self.mp = mp
         mode = vision.RunningMode.VIDEO if video else vision.RunningMode.IMAGE
         self.video = video
+        self.fps = FPS
         self.lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
             base_options=BaseOptions(model_asset_path=model), running_mode=mode, num_faces=1,
             output_facial_transformation_matrixes=True, output_face_blendshapes=False,
@@ -66,7 +68,7 @@ class Landmarker:
         import cv2
         h, w = bgr.shape[:2]
         img = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
-        r = self.lm.detect_for_video(img, int(i * 1000 / FPS)) if self.video else self.lm.detect(img)
+        r = self.lm.detect_for_video(img, int(i * 1000 / self.fps)) if self.video else self.lm.detect(img)
         if not r.face_landmarks:
             return None, None
         pts = np.array([[p.x * w, p.y * h] for p in r.face_landmarks[0]], dtype=np.float64)
@@ -140,10 +142,24 @@ def mouth_crop(bgr, pts):
     return cv2.resize(g, (96, max(8, int(96 * (y2 - y1) / (x2 - x1)))), interpolation=cv2.INTER_AREA)
 
 
+def audio_energy(video: str, n_frames: int, fps: float) -> np.ndarray:
+    """RMS loudness of the clip's audio per video frame, at the clip's own frame rate (the edit renders 30 fps)."""
+    import soundfile as sf
+    with tempfile.TemporaryDirectory() as d:
+        wav = os.path.join(d, "a.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-vn", "-ac", "1", "-ar", "16000", wav], check=True)
+        pcm, sr = sf.read(wav, dtype="float32")
+    out = np.zeros(n_frames, dtype=np.float32)
+    for i in range(n_frames):
+        seg = pcm[int(i * sr / fps):int((i + 1) * sr / fps)]
+        out[i] = float(np.sqrt(np.mean(seg ** 2))) if len(seg) else 0.0
+    return out
+
+
 def measure(video: str, landmarker: str, source: str | None = None, timing: dict | None = None) -> dict:
     import cv2
 
-    from m3_sync_score import audio_energy, score_series
+    from m3_sync_score import score_series
     ref_pts = ref_sharp = None
     if source:
         lm1 = Landmarker(landmarker, video=False)
@@ -156,6 +172,7 @@ def measure(video: str, landmarker: str, source: str | None = None, timing: dict
     lm = Landmarker(landmarker, video=True)
     cap = cv2.VideoCapture(video)
     fps = cap.get(cv2.CAP_PROP_FPS) or FPS
+    lm.fps = fps
     pose, ears, mouth, drift, sharp, bg, face2 = [], [], [], [], [], [], []
     prev = prev2 = None
     box = None
@@ -221,7 +238,7 @@ def measure(video: str, landmarker: str, source: str | None = None, timing: dict
     out["blinks"] = {"count": len(b), "per_minute": round(len(b) / (n / fps) * 60, 1), "at_s": [round(x / fps, 2) for x in b],
                      "ear_median": round(float(np.median(e)), 3)}
     m = np.array(mouth)
-    energy = audio_energy(video, n)
+    energy = audio_energy(video, n, fps)
     sync = score_series(m, energy)
     out["mouth"] = {"open_p95_minus_p5": round(float(np.percentile(m, 95) - np.percentile(m, 5)), 4),
                     "open_max": round(float(m.max()), 4), "open_median": round(float(np.median(m)), 4),
