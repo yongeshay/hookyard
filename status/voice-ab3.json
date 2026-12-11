@@ -1,0 +1,697 @@
+{
+ "workflow": "voice-ab3",
+ "script": "Not sure where to start with your skincare routine? Most advice online is pretty generic. You want something that fits your own habits. At Lumavale, you share your routine and upload a few photos. Within 14 days, you get a personalized guide. It covers more than 40 skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at lumavale.example",
+ "caveat": "F0 variation is only a rough proxy for 'not monotone'. It can flag a flat voice, but a voice with large pitch movement can still sound unnatural, and a voice with less can still sound engaged through timing and loudness. Word error rate catches dropped or mispronounced words, not the quality of the delivery. Listening decides. Nobody on the team can hear audio: nothing here claims how a clip sounds.",
+ "arms": [
+  {
+   "file": "C-chatterbox-female-calm",
+   "model": "Chatterbox 500M (Resemble AI) on a synthetic Kokoro reference voice",
+   "plugin": "chatterbox_female",
+   "style": "calm (exaggeration 0.5, cfg_weight 0.4, temperature 0.75)",
+   "voice": "reference clip made from Kokoro af_heart",
+   "listen": "The model with the most pitch movement in round one, now in a woman's timbre: listen for a steady, unhurried read and whether the voice stays the same woman in every sentence.",
+   "raw_duration_s": 26.113,
+   "synth_wall_s": 255.9,
+   "model_synth_s": 252.9,
+   "timing_source": "whisper.cpp",
+   "seed": 7,
+   "text_given_to_model": "Not sure where to start with your skincare routine? Most advice online is pretty generic. You want something that fits your own habits. At Loo ma vale, you share your routine and upload a few photos. Within fourteen days, you get a personalized guide. It covers more than forty skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at Loo ma vale dot example.",
+   "units": [
+    {
+     "index": 0,
+     "beat": "hook",
+     "params": {
+      "exaggeration": 0.55,
+      "cfg_weight": 0.4,
+      "temperature": 0.75
+     },
+     "synth_s": 83.28,
+     "start": 0.0,
+     "end": 2.488
+    },
+    {
+     "index": 1,
+     "beat": "situation",
+     "params": {
+      "exaggeration": 0.49,
+      "cfg_weight": 0.4,
+      "temperature": 0.75
+     },
+     "synth_s": 37.55,
+     "start": 3.128,
+     "end": 7.587
+    },
+    {
+     "index": 2,
+     "beat": "point",
+     "params": {
+      "exaggeration": 0.504,
+      "cfg_weight": 0.4,
+      "temperature": 0.75
+     },
+     "synth_s": 60.79,
+     "start": 8.147,
+     "end": 16.716
+    },
+    {
+     "index": 3,
+     "beat": "point",
+     "params": {
+      "exaggeration": 0.504,
+      "cfg_weight": 0.4,
+      "temperature": 0.75
+     },
+     "synth_s": 40.82,
+     "start": 17.276,
+     "end": 22.523
+    },
+    {
+     "index": 4,
+     "beat": "cta",
+     "params": {
+      "exaggeration": 0.48,
+      "cfg_weight": 0.4,
+      "temperature": 0.75
+     },
+     "synth_s": 30.42,
+     "start": 23.203,
+     "end": 26.113
+    }
+   ],
+   "pause_scale": 1.0,
+   "tempo": 1.0,
+   "cpu": "AMD EPYC 9V45 96-Core Processor",
+   "nproc": 4,
+   "machine": "x86_64",
+   "github_runner": true,
+   "input_loudness": {
+    "input_lufs": -22.8,
+    "input_peak_db": -2.35
+   },
+   "measures": {
+    "duration_s": 26.1,
+    "speaking_rate": {
+     "words": 72,
+     "wpm_overall": 165.5,
+     "wpm_while_speaking": 200.2
+    },
+    "pitch": {
+     "median_hz": 201.9,
+     "mean_hz": 207.4,
+     "sd_hz": 48.1,
+     "sd_semitones": 4.45,
+     "range_semitones_p5_p95": 11.75,
+     "range_semitones_min_max": 30.66,
+     "sd_semitones_within_phrases": 4.26,
+     "voiced_fraction": 0.535,
+     "tracker": "Praat autocorrelation (parselmouth), 75-450 Hz, 10 ms step"
+    },
+    "energy": {
+     "sd_db": 8.41,
+     "p10_p90_range_db": 20.61,
+     "mean_db": -20.3
+    },
+    "pauses": {
+     "count_over_0_15s": 8,
+     "count_over_0_4s": 6,
+     "lengths_s": [
+      0.7,
+      0.47,
+      0.62,
+      0.39,
+      0.34,
+      0.62,
+      0.42,
+      0.93
+     ],
+     "total_s": 4.49,
+     "mean_s": 0.56,
+     "max_s": 0.93,
+     "leading_s": 0.03,
+     "trailing_s": 0.0
+    },
+    "whisper": {
+     "wer_strict": 0.027,
+     "wer_adjusted": 0.0,
+     "wer_adjusted_note": "same, but brand name and address spellings (lumavale / luma vale, dot), UK/US spelling (visualisations) and any time/anytime count as equal",
+     "script_words": 73,
+     "heard_words": 73,
+     "heard_text": "Not sure where to start with your skincare routine? Most advice online is pretty generic. You want something that fits your own habits. At LumaVail, you share your routine and upload a few photos. Within 14 days, you get a personalized guide. It covers more than 40 skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at LumaVail.example.",
+     "heard_tail": "the guide works at lumavail example",
+     "differences": [
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavail"
+      },
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavail"
+      }
+     ]
+    },
+    "joins": {
+     "count": 8,
+     "pitch_jump_st_median": 4.91,
+     "pitch_jump_st_max": 20.34,
+     "loudness_jump_db_median": 4.5,
+     "loudness_jump_db_max": 14.3,
+     "joins": [
+      {
+       "at_s": 2.46,
+       "pause_s": 0.7,
+       "pitch_jump_st": 3.04,
+       "loudness_jump_db": 1.0
+      },
+      {
+       "at_s": 5.21,
+       "pause_s": 0.47,
+       "pitch_jump_st": 7.46,
+       "loudness_jump_db": 5.7
+      },
+      {
+       "at_s": 7.57,
+       "pause_s": 0.62,
+       "pitch_jump_st": 5.93,
+       "loudness_jump_db": 8.1
+      },
+      {
+       "at_s": 11.38,
+       "pause_s": 0.39,
+       "pitch_jump_st": 2.11,
+       "loudness_jump_db": 3.1
+      },
+      {
+       "at_s": 14.27,
+       "pause_s": 0.34,
+       "pitch_jump_st": 2.8,
+       "loudness_jump_db": 2.1
+      },
+      {
+       "at_s": 16.72,
+       "pause_s": 0.62,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 14.3
+      },
+      {
+       "at_s": 20.13,
+       "pause_s": 0.42,
+       "pitch_jump_st": 4.91,
+       "loudness_jump_db": 7.1
+      },
+      {
+       "at_s": 22.36,
+       "pause_s": 0.93,
+       "pitch_jump_st": 20.34,
+       "loudness_jump_db": 3.4
+      }
+     ]
+    },
+    "peak_dbfs": -2.8
+   },
+   "mp3_bytes": 418604,
+   "cost": {
+    "free_tier_usd": 0.0,
+    "note": "runs on a CPU; no per-use charge"
+   }
+  },
+  {
+   "file": "D-chatterbox-female-lively",
+   "model": "Chatterbox 500M (Resemble AI) on a synthetic Kokoro reference voice",
+   "plugin": "chatterbox_female",
+   "style": "lively (exaggeration 0.7, cfg_weight 0.3, temperature 0.8)",
+   "voice": "reference clip made from Kokoro af_heart",
+   "listen": "The same voice more animated: bigger rises on the hook; listen for rushed words, odd stress or a change of voice between sentences.",
+   "raw_duration_s": 25.435,
+   "synth_wall_s": 198.8,
+   "model_synth_s": 195.9,
+   "timing_source": "whisper.cpp",
+   "seed": 7,
+   "text_given_to_model": "Not sure where to start with your skincare routine? Most advice online is pretty generic. You want something that fits your own habits. At Loo ma vale, you share your routine and upload a few photos. Within fourteen days, you get a personalized guide. It covers more than forty skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at Loo ma vale dot example.",
+   "units": [
+    {
+     "index": 0,
+     "beat": "hook",
+     "params": {
+      "exaggeration": 0.75,
+      "cfg_weight": 0.3,
+      "temperature": 0.8
+     },
+     "synth_s": 39.02,
+     "start": 0.0,
+     "end": 2.737
+    },
+    {
+     "index": 1,
+     "beat": "situation",
+     "params": {
+      "exaggeration": 0.69,
+      "cfg_weight": 0.3,
+      "temperature": 0.8
+     },
+     "synth_s": 35.72,
+     "start": 3.377,
+     "end": 7.761
+    },
+    {
+     "index": 2,
+     "beat": "point",
+     "params": {
+      "exaggeration": 0.704,
+      "cfg_weight": 0.3,
+      "temperature": 0.8
+     },
+     "synth_s": 58.11,
+     "start": 8.321,
+     "end": 16.805
+    },
+    {
+     "index": 3,
+     "beat": "point",
+     "params": {
+      "exaggeration": 0.704,
+      "cfg_weight": 0.3,
+      "temperature": 0.8
+     },
+     "synth_s": 36.6,
+     "start": 17.365,
+     "end": 21.994
+    },
+    {
+     "index": 4,
+     "beat": "cta",
+     "params": {
+      "exaggeration": 0.68,
+      "cfg_weight": 0.3,
+      "temperature": 0.8
+     },
+     "synth_s": 26.41,
+     "start": 22.674,
+     "end": 25.435
+    }
+   ],
+   "pause_scale": 1.0,
+   "tempo": 1.0,
+   "cpu": "AMD EPYC 9V45 96-Core Processor",
+   "nproc": 4,
+   "machine": "x86_64",
+   "github_runner": true,
+   "input_loudness": {
+    "input_lufs": -23.02,
+    "input_peak_db": -4.7
+   },
+   "measures": {
+    "duration_s": 25.43,
+    "speaking_rate": {
+     "words": 72,
+     "wpm_overall": 169.9,
+     "wpm_while_speaking": 207.8
+    },
+    "pitch": {
+     "median_hz": 210.5,
+     "mean_hz": 217.0,
+     "sd_hz": 45.9,
+     "sd_semitones": 3.88,
+     "range_semitones_p5_p95": 10.43,
+     "range_semitones_min_max": 29.77,
+     "sd_semitones_within_phrases": 3.67,
+     "voiced_fraction": 0.542,
+     "tracker": "Praat autocorrelation (parselmouth), 75-450 Hz, 10 ms step"
+    },
+    "energy": {
+     "sd_db": 8.15,
+     "p10_p90_range_db": 19.73,
+     "mean_db": -19.6
+    },
+    "pauses": {
+     "count_over_0_15s": 11,
+     "count_over_0_4s": 5,
+     "lengths_s": [
+      0.7,
+      0.32,
+      0.62,
+      0.19,
+      0.42,
+      0.17,
+      0.28,
+      0.17,
+      0.6,
+      0.39,
+      0.74
+     ],
+     "total_s": 4.6,
+     "mean_s": 0.42,
+     "max_s": 0.74,
+     "leading_s": 0.03,
+     "trailing_s": 0.01
+    },
+    "whisper": {
+     "wer_strict": 0.027,
+     "wer_adjusted": 0.014,
+     "wer_adjusted_note": "same, but brand name and address spellings (lumavale / luma vale, dot), UK/US spelling (visualisations) and any time/anytime count as equal",
+     "script_words": 73,
+     "heard_words": 73,
+     "heard_text": "Not sure where to start with your skincare routine? Most advice online is pretty generic. You want something that fits your own habits. At LumaVail, you share your routine and upload a few photos. Within 14 days, you get a personalized guide. It covers more than 40 skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at lumavalet.example?",
+     "heard_tail": "the guide works at lumavalet example",
+     "differences": [
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavail"
+      },
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavalet"
+      }
+     ]
+    },
+    "joins": {
+     "count": 11,
+     "pitch_jump_st_median": 3.05,
+     "pitch_jump_st_max": 7.12,
+     "loudness_jump_db_median": 3.3,
+     "loudness_jump_db_max": 15.2,
+     "joins": [
+      {
+       "at_s": 2.71,
+       "pause_s": 0.7,
+       "pitch_jump_st": 3.63,
+       "loudness_jump_db": 0.7
+      },
+      {
+       "at_s": 5.23,
+       "pause_s": 0.32,
+       "pitch_jump_st": 0.48,
+       "loudness_jump_db": 3.4
+      },
+      {
+       "at_s": 7.75,
+       "pause_s": 0.62,
+       "pitch_jump_st": 6.78,
+       "loudness_jump_db": 10.3
+      },
+      {
+       "at_s": 9.14,
+       "pause_s": 0.19,
+       "pitch_jump_st": 2.47,
+       "loudness_jump_db": 3.3
+      },
+      {
+       "at_s": 11.47,
+       "pause_s": 0.42,
+       "pitch_jump_st": 2.09,
+       "loudness_jump_db": 6.4
+      },
+      {
+       "at_s": 12.98,
+       "pause_s": 0.17,
+       "pitch_jump_st": 1.82,
+       "loudness_jump_db": 2.7
+      },
+      {
+       "at_s": 14.38,
+       "pause_s": 0.28,
+       "pitch_jump_st": 4.76,
+       "loudness_jump_db": 3.0
+      },
+      {
+       "at_s": 15.41,
+       "pause_s": 0.17,
+       "pitch_jump_st": 4.7,
+       "loudness_jump_db": 2.1
+      },
+      {
+       "at_s": 16.82,
+       "pause_s": 0.6,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 15.2
+      },
+      {
+       "at_s": 19.92,
+       "pause_s": 0.39,
+       "pitch_jump_st": 7.12,
+       "loudness_jump_db": 6.5
+      },
+      {
+       "at_s": 22.01,
+       "pause_s": 0.74,
+       "pitch_jump_st": 2.01,
+       "loudness_jump_db": 2.1
+      }
+     ]
+    },
+    "peak_dbfs": -2.7
+   },
+   "mp3_bytes": 407852,
+   "cost": {
+    "free_tier_usd": 0.0,
+    "note": "runs on a CPU; no per-use charge"
+   }
+  },
+  {
+   "file": "E-kokoro-american",
+   "model": "Kokoro-82M + read director",
+   "plugin": "kokoro_directed",
+   "style": "natural (speed 1.0 everywhere, beats read as one text, no stress mark)",
+   "voice": "af_heart",
+   "listen": "The cheap local baseline in the model card's top-graded American woman's voice at an even pace; round one's bf_emma was British: check whether the 'silly accent' is gone and whether the joins between beats are smooth.",
+   "raw_duration_s": 28.609,
+   "synth_wall_s": 31.2,
+   "model_synth_s": 28.6,
+   "timing_source": "whisper.cpp",
+   "seed": 7,
+   "text_given_to_model": "Not sure where to start with your skincare routine? Most advice online is pretty generic. You want something that fits your own habits. At Loo ma vale, you share your routine and upload a few photos. Within fourteen days, you get a personalized guide. It covers more than forty skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at Loo ma vale dot example.",
+   "units": [
+    {
+     "index": 0,
+     "beat": "hook",
+     "params": {
+      "speed": 0.92,
+      "stress": false
+     },
+     "synth_s": 20.0,
+     "start": 0.0,
+     "end": 2.316
+    },
+    {
+     "index": 1,
+     "beat": "situation",
+     "params": {
+      "speed": 0.92,
+      "stress": false
+     },
+     "synth_s": 1.92,
+     "start": 2.955,
+     "end": 7.888
+    },
+    {
+     "index": 2,
+     "beat": "point",
+     "params": {
+      "speed": 0.92,
+      "stress": false
+     },
+     "synth_s": 3.74,
+     "start": 8.448,
+     "end": 18.888
+    },
+    {
+     "index": 3,
+     "beat": "point",
+     "params": {
+      "speed": 0.92,
+      "stress": false
+     },
+     "synth_s": 1.92,
+     "start": 19.448,
+     "end": 25.162
+    },
+    {
+     "index": 4,
+     "beat": "cta",
+     "params": {
+      "speed": 0.92,
+      "stress": false
+     },
+     "synth_s": 1.06,
+     "start": 25.842,
+     "end": 28.609
+    }
+   ],
+   "pause_scale": 1.0,
+   "tempo": 1.0,
+   "cpu": "AMD EPYC 9V45 96-Core Processor",
+   "nproc": 4,
+   "machine": "x86_64",
+   "github_runner": true,
+   "input_loudness": {
+    "input_lufs": -22.93,
+    "input_peak_db": -3.7
+   },
+   "measures": {
+    "duration_s": 28.6,
+    "speaking_rate": {
+     "words": 72,
+     "wpm_overall": 151.0,
+     "wpm_while_speaking": 186.0
+    },
+    "pitch": {
+     "median_hz": 198.4,
+     "mean_hz": 203.5,
+     "sd_hz": 37.5,
+     "sd_semitones": 3.34,
+     "range_semitones_p5_p95": 9.18,
+     "range_semitones_min_max": 25.36,
+     "sd_semitones_within_phrases": 3.1,
+     "voiced_fraction": 0.5,
+     "tracker": "Praat autocorrelation (parselmouth), 75-450 Hz, 10 ms step"
+    },
+    "energy": {
+     "sd_db": 7.92,
+     "p10_p90_range_db": 19.97,
+     "mean_db": -19.8
+    },
+    "pauses": {
+     "count_over_0_15s": 11,
+     "count_over_0_4s": 8,
+     "lengths_s": [
+      0.7,
+      0.46,
+      0.62,
+      0.2,
+      0.54,
+      0.2,
+      0.5,
+      0.62,
+      0.28,
+      0.47,
+      0.74
+     ],
+     "total_s": 5.33,
+     "mean_s": 0.48,
+     "max_s": 0.74,
+     "leading_s": 0.02,
+     "trailing_s": 0.02
+    },
+    "whisper": {
+     "wer_strict": 0.027,
+     "wer_adjusted": 0.0,
+     "wer_adjusted_note": "same, but brand name and address spellings (lumavale / luma vale, dot), UK/US spelling (visualisations) and any time/anytime count as equal",
+     "script_words": 73,
+     "heard_words": 73,
+     "heard_text": "not sure where to start with your skincare routine. Most advice online is pretty generic. You want something that fits your own habits. At LumaVail, you share your routine and upload a few photos. Within 14 days, you get a personalized guide. It covers more than 40 skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at LumaVail.example.",
+     "heard_tail": "the guide works at lumavail example",
+     "differences": [
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavail"
+      },
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavail"
+      }
+     ]
+    },
+    "joins": {
+     "count": 11,
+     "pitch_jump_st_median": 3.42,
+     "pitch_jump_st_max": 22.13,
+     "loudness_jump_db_median": 6.1,
+     "loudness_jump_db_max": 13.1,
+     "joins": [
+      {
+       "at_s": 2.28,
+       "pause_s": 0.7,
+       "pitch_jump_st": 1.82,
+       "loudness_jump_db": 6.5
+      },
+      {
+       "at_s": 5.37,
+       "pause_s": 0.46,
+       "pitch_jump_st": 4.27,
+       "loudness_jump_db": 5.9
+      },
+      {
+       "at_s": 7.87,
+       "pause_s": 0.62,
+       "pitch_jump_st": 0.8,
+       "loudness_jump_db": 9.3
+      },
+      {
+       "at_s": 9.47,
+       "pause_s": 0.2,
+       "pitch_jump_st": 4.24,
+       "loudness_jump_db": 2.7
+      },
+      {
+       "at_s": 12.36,
+       "pause_s": 0.54,
+       "pitch_jump_st": 0.69,
+       "loudness_jump_db": 2.6
+      },
+      {
+       "at_s": 14.26,
+       "pause_s": 0.2,
+       "pitch_jump_st": 2.59,
+       "loudness_jump_db": 2.4
+      },
+      {
+       "at_s": 15.99,
+       "pause_s": 0.5,
+       "pitch_jump_st": 22.13,
+       "loudness_jump_db": 8.2
+      },
+      {
+       "at_s": 18.9,
+       "pause_s": 0.62,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 13.1
+      },
+      {
+       "at_s": 20.78,
+       "pause_s": 0.28,
+       "pitch_jump_st": 0.73,
+       "loudness_jump_db": 1.0
+      },
+      {
+       "at_s": 22.64,
+       "pause_s": 0.47,
+       "pitch_jump_st": 4.76,
+       "loudness_jump_db": 8.8
+      },
+      {
+       "at_s": 25.19,
+       "pause_s": 0.74,
+       "pitch_jump_st": 19.51,
+       "loudness_jump_db": 6.1
+      }
+     ]
+    },
+    "peak_dbfs": -2.8
+   },
+   "mp3_bytes": 458540,
+   "cost": {
+    "free_tier_usd": 0.0,
+    "note": "runs on a CPU; no per-use charge"
+   }
+  }
+ ],
+ "failed_arms": [],
+ "loudness": "every file: loudnorm to -16 LUFS, true peak -2.5 dBFS, 128 kbps mono MP3",
+ "runner": {
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "nproc": 4,
+  "machine": "x86_64",
+  "github_runner": true
+ },
+ "generated_at": "2026-12-11T22:10:30Z",
+ "github": {
+  "sha": "1f8b16c509b0f5a76a7a02be07a51982275db8cb",
+  "run_id": "48886275130",
+  "ref": "voice-natural"
+ }
+}
