@@ -36,7 +36,7 @@ GitHub Actions CPU runners instead.
   finished videos and variants are also copied to `real/<slug>/` for the `samples` branch; rows get
   `meta.media_key = samples:real/<slug>/<file>` and no `media_url` (the Map shows "preview unavailable"). Refuses a finished
   file over 8 MB.
-- Spec-test brands: `brands/qoves-spec-test.json` (copied unchanged from the owner's kit), loader
+- Spec-test brands: `brands/sample-spec-test.json` (a fictional sample kit; real third-party kits stay private and are read from `HOOKYARD_BRANDS_DIR`), loader
   `python -m hookyard_engine.brands load brands/<slug>.json` (idempotent by slug, non-demo, existing jsonb fields only, no
   migration). Spec-test profiles: `settings(profile_id, 'spec_test') = true`, `videos.meta.spec_test` / `variants.meta.spec_test`;
   `SpecTestRefused` from `guard.require_not_spec_test`, checked first in `require_approval` (every publish, ad-test and
@@ -52,9 +52,9 @@ GitHub Actions CPU runners instead.
   written. The kit's call to action replaces the writer's. Tests: 38 bad and 18 clean lines (`tests/test_tone_rules.py`).
 - Cutaways for a kit without media: typographic cards made in code (`media/cards.py`, Hookyard's neutral dark style, no
   brand identity), placed on the point beats, never repeated, captions stay in place.
-- Voice: brand words in capitals are spoken as words ("QOVES" -> "Qoves") and web addresses as "name dot com"; whisper
-  gets no caption hint for an invented all-capitals brand word (the long product title as a hint made it skip the
-  opening: coverage 9%).
+- Voice: the kit's `pronunciations` ({"word": "spoken form"}) are applied and web addresses are spoken as "name dot com";
+  the whisper caption hint is the kit's `caption_hint` if set (a long product title as a hint made it skip the opening),
+  else the first word or two of the product name.
 - `make-video.yml` + `ci/make_video.py` (prepare -> matrix of film jobs -> finish), `presenter-cpu.yml` (bench, portrait),
   `ci/make_portrait.py`, `assets/presenters/h01.{png,json}`.
 
@@ -73,23 +73,23 @@ on CPU in the build workspace instead, and the coordinator approved keeping it r
 each (no invented facts or numbers, no narrated screens, neutral situations for tone-ruled kits, hooks that do more than
 recite a claim, natural sentences) and `gemini-3.7-flash` was used for the last two (`model=` in the trigger file).
 
-**The video** (`status/make-video.json` on `ci-status`, run 48719085646; samples `real/qoves-spec-test/` on `samples`):
-profile `qoves-spec-test` (id 3, non-demo, `spec_test`), script 48 (angle myth, 72 words), presenter `h01`, Kokoro voice
+**The video** (`status/make-video.json` on `ci-status`, run 48719085646; samples `real/<slug>/` on `samples`):
+profile for a third-party brand spec test (id 3, non-demo, `spec_test`), script 48 (angle myth, 72 words), presenter `h01`, Kokoro voice
 `bf_emma`. Base video 22.8 s, 1080x1920 at 30 fps, 5.1 MB, all 12 gates passed on the first attempt (caption coverage
 98.7%, WER 1.3%, -16.4 LUFS, peak -2.2 dBFS, notices drawn and clear); 2 hook variants (23.7 s and 23.5 s), gates and join
 checks pass. Lip sync (proxy, mouth opening vs loudness, not SyncNet): r = 0.39 against a chance level of 0.05, pass.
-Rows: video and variants carry `media_key = samples:real/qoves-spec-test/...`, no `media_url`; 0 posts, 0 approvals,
+Rows: video and variants carry `media_key = samples:real/<slug>/...`, no `media_url`; 0 posts, 0 approvals,
 0 ad tests, 0 publishing jobs. Filming (run 48708642950): 7 clips, 34.2 s of footage, 2 film jobs (20 and 18 billed
 minutes), **54 compute-seconds per footage second** (TAESD; better than the 89 of the bench because the per-clip set-up is
 paid once per job), estimate before filming 74 runner-minutes, real 43 for the video (prepare 3 + film 38 + finish 2).
 The final file was re-edited twice from the same clips (`reuse_clips_run`, about 5 minutes each, nothing filmed again):
-first because a "160+ assessments" card stood over a line about visualisations, then because cards were matched on the
+first because a count card stood over a line about something else, then because cards were matched on the
 words of their whole claim; cards now match on their own words only, and none of the kit's four cards matched this
 script's lines, so the final video has no cutaways. Weekly capacity written to `engine_weekly_capacity`: about 5 base
 videos (15 finished) a week on 1,000 free minutes a month.
 
 **Not done / unsure.** The Actions portrait job never finished (see above). The lip-sync score is the weak proxy (SyncNet
-runs on Modal). The script is compliant but plain ("Review your grooming routine against your facial structure."); the
+runs on Modal). The script is compliant but plain; the
 small Gemini models write stilted lines, and five prompt rounds improved compliance more than craft. Variant hooks are
 picked in id order, not by quality. `gpu/app_musetalk.py` (Modal) was left unchanged and does not use the cheaper
 per-clip path yet. Kokoro must give the same audio when a batch is resumed in a new run (it did; clip lengths are checked).
@@ -150,19 +150,19 @@ private repository: then start batches every other day or raise `engine-run.yml`
 Things that need a human or a later decision. Nothing here blocks the build.
 
 - Object-storage provider is undecided. Only the `Storage` interface and a local-folder stub exist.
-- `DATABASE_URL`: the Neon database is connected to the Vercel project. For the `db-migrate` workflow the owner must also add `DATABASE_URL` as a GitHub Actions secret by hand (https://github.com/yongeshay/hookyard/settings/secrets/actions); without it the workflow reports `skipped: no DATABASE_URL secret`. Queue and pipeline tests still run in CI against a Postgres service container.
+- `DATABASE_URL`: the Neon database is connected to the Vercel project. For the `db-migrate` workflow the owner must also add `DATABASE_URL` as a GitHub Actions secret by hand (https://github.com/<owner>/hookyard/settings/secrets/actions); without it the workflow reports `skipped: no DATABASE_URL secret`. Queue and pipeline tests still run in CI against a Postgres service container.
 - **Owner sets `HOOKYARD_OWNER_PASSCODE` in Vercel** (project `hookyard`, Settings, Environment Variables; a long random value, Production). Until it is set the live Map is read-only and shows only the demo brand; once set, the whole site (pages and API) asks for the passcode at `/login`, and New profile, settings and Approve write to the real database.
 - The `verify-secrets` workflow runs on push to any branch when its files change, but its manual "Run workflow" button only appears once the file is on the default branch (`main`).
 - Claims checker is deliberately strict (no first-person text). The real-review quote path is built in M2 (see "M2 notes"); the demo reviews in the smoke run are labelled fixtures, not real customers.
-- **Owner decides whether to add a payment method to Modal for GPU and $30 monthly credit: https://modal.com/settings** (workspace `yongeshay`, Billing / Plans). Without a card the account has $5 of free credit a month and refuses every GPU function ("Please add a payment method to use T4 GPU functions"; L4 the same), so presenter footage runs on CPU containers only, which is slow and dear (M8 measured capacity below). Adding a card raises the free credit to $30 a month and does not by itself charge anything; the build's own ledger still stops all Modal spend at $3 (`gpu/budget.py`). Then the GPU bake-off is exactly two pushes, both to branch `m3-voice-creators` (the M3 workflows only run from there, so a merge can never start one):
+- **Owner decides whether to add a payment method to Modal for GPU and $30 monthly credit: https://modal.com/settings** (workspace `<modal-workspace>`, Billing / Plans). Without a card the account has $5 of free credit a month and refuses every GPU function ("Please add a payment method to use T4 GPU functions"; L4 the same), so presenter footage runs on CPU containers only, which is slow and dear (M8 measured capacity below). Adding a card raises the free credit to $30 a month and does not by itself charge anything; the build's own ledger still stops all Modal spend at $3 (`gpu/budget.py`). Then the GPU bake-off is exactly two pushes, both to branch `m3-voice-creators` (the M3 workflows only run from there, so a merge can never start one):
   1. `ci/triggers/modal-deploy.json` = `{"apps": ["musetalk", "latentsync", "echomimic"], "device": "t4", "nonce": 7}` (deploys the T4 apps; result in `status/modal-deploy.json`);
   2. `ci/triggers/m3-bakeoff.json` = `{"candidate": "musetalk", "device": "t4", "budget_gpu_s": 300, "clip_s": 5, "presenter": "p01", "repeat": 2, "nonce": 10}` (measures MuseTalk on a T4; result in `status/m3-bakeoff.json` and `status/m3-capacity.json`). Repeat push 2 with `"candidate": "latentsync"` and `"echomimic"` to compare.
 - EchoMimic (third shortlisted engine) is GPU-only (a video diffusion model, far too slow on CPU); its image build failed once on `av` (fixed by moving to `av==12.3.0`, not yet rebuilt) and it has never run.
 - Voice timings: Kokoro gives word start/end times for English directly, so whisper.cpp is not needed for voice-over captions. M4 can still use whisper.cpp to time captions against the final mix.
-- Storage endpoint `https://yongeshay--hookyard-files.us-east.modal.run/f/<token>.<ext>` (from `status/modal-deploy.json`): read-only, unguessable 32-character tokens, no login, no expiry, no listing. Anyone holding a link can fetch that file, and each fetch costs a few CPU-milliseconds of Modal credit. Good enough for the owner's dashboard previews; not a CDN.
+- Storage endpoint `https://<modal-workspace>--hookyard-files.us-east.modal.run/f/<token>.<ext>` (from `status/modal-deploy.json`): read-only, unguessable 32-character tokens, no login, no expiry, no listing. Anyone holding a link can fetch that file, and each fetch costs a few CPU-milliseconds of Modal credit. Good enough for the owner's dashboard previews; not a CDN.
 - The `samples` branch is shared with other milestones (M3, M4 and M8 write there). `ci/push_samples.sh` (one script for every workflow) changes only its own folder, keeps all others and force-pushes a single commit with a lease, so media never piles up in history.
 - **Music (owner, per brand):** the music matcher is off by default and plays only tracks a brand uploads and confirms it holds the rights to (`rights_confirmed`). Owner supplies royalty-free tracks or picks a licensed source (for example a music licence or a library with a clear commercial-use and social-platform grant); nothing is downloaded or bundled. Platform-licensed sounds inside TikTok, Reels and Shorts are chosen in the platform app at posting time, not by this engine.
-- **Live trend sources need keys or approvals (owner, after the build).** Nothing breaks without them: each source is inactive until its secret exists, and the seed library fills the list. Add each value as a GitHub Actions secret at https://github.com/yongeshay/hookyard/settings/secrets/actions (never paste a key into chat or a file).
+- **Live trend sources need keys or approvals (owner, after the build).** Nothing breaks without them: each source is inactive until its secret exists, and the seed library fills the list. Add each value as a GitHub Actions secret at https://github.com/<owner>/hookyard/settings/secrets/actions (never paste a key into chat or a file).
   - `YOUTUBE_API_KEY` (YouTube Data API v3, most-popular short videos by region; free; default quota 10,000 units a day, we use 1 per run). Steps: sign in at https://console.cloud.google.com/ and create or pick a project, enable the API at https://console.cloud.google.com/apis/library/youtube.googleapis.com, then create an API key at https://console.cloud.google.com/apis/credentials (restrict it to "YouTube Data API v3"). No audit needed for read-only public data.
   - `META_AD_LIBRARY_TOKEN` (Meta Ad Library API, active ads for a search term). Steps: (1) confirm identity and location at https://www.facebook.com/ID (Meta says it can take a few days); (2) create a developer account and an app at https://developers.facebook.com/apps/ ; (3) generate a user access token from that app (Graph API Explorer: https://developers.facebook.com/tools/explorer/ ) and store it as the secret. Limits that matter: for commercial ads the API only returns ads that reached the EU (and political/issue ads anywhere), so set `HOOKYARD_META_AD_COUNTRIES` (default `DE`); user tokens are short-lived unless exchanged for a long-lived one, so expect to refresh it. API reference: https://developers.facebook.com/docs/graph-api/reference/ads_archive/ . Product page: https://www.facebook.com/ads/library/api
   - TikTok trend data has **no permitted route for this product today**: the only official API (Research API, application at https://developers.tiktok.com/products/research-api ) is for independent academic or non-profit researchers, not commercial use, and TikTok Creative Center has no public API (its pages are for people to read; scraping them is against the terms). Not built. Revisit if TikTok opens a commercial trends API.
@@ -290,7 +290,7 @@ measurement: a number or `{videos, measured_at, note}`). Missing values say "not
 (`HOOKYARD_TEST_DATABASE_URL`); `next build` green. Also fixed a pre-existing failure in `postgres.test.ts` (it inserted
 three variants of one video with the same hook, which migration 005's unique index forbids) and a narrow-screen overflow
 of the lower Map panels. Screenshots (headless Chrome, local Postgres with the demo seed plus three synthetic test clips
-served locally) are in `/home/claude/hookyard-shots/m7/` in the build workspace (not committed).
+served locally) are in `hookyard-shots/m7/` in the build workspace (not committed).
 
 **Limits.** Tour timing is fixed per beat (no per-element choreography inside a beat beyond the clip rows and counters).
 The base tile of the variant set plays Hook A's file (the base video's own file is not read separately). The status strip

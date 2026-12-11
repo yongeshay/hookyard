@@ -321,7 +321,7 @@ def _in_review(span: str, reviews: list[Review]) -> Review | None:
 # A brand kit can carry tone rules ("no shaming", "no promises about attractiveness", ...). The loader turns them into
 # category names (brand_kits.extra.banned_categories, see hookyard_engine/brands.py); each category is a fixed set of
 # patterns, checked on every reading of the line like the rules above. Allowed claims never cover these: a tone rule
-# is about framing, not about what the product does. Written for an appearance / facial-analysis brand first.
+# is about framing, not about what the product does. Written for appearance and skincare brands first.
 _BODY = (r"(?:face|faces|facial|features?|jaw|jawline|chin|nose|eyes?|eyebrows?|lips?|skin|cheeks?|cheekbones?|forehead|"
          r"smile|teeth|profile|looks?|appearance|hairline|symmetry|proportions?)")
 TONE_PATTERNS: dict[str, str] = {
@@ -422,7 +422,7 @@ def uncovered_counts(text: str, allowed_claims: list[str] | None) -> list[str]:
 def check_tone(text: str, categories: list[str] | tuple[str, ...] | None, allowed_claims: list[str] | None = None) -> list[str]:
     """Reasons a line breaks the profile's tone rules (one per category hit), checked on every reading. A phrase is let
     through only where the line says an allowed claim word for word at that spot (the brand's own wording, e.g.
-    "receive your results within 28 days"); a paraphrase gets no such pass."""
+    "receive your guide within 14 days"); a paraphrase gets no such pass."""
     allowed_readings = list(dict.fromkeys(r for c in allowed_claims or [] if c and c.strip() for r in readings(c)))
     out = []
     for c in categories or ():
@@ -444,7 +444,7 @@ def check_tone(text: str, categories: list[str] | tuple[str, ...] | None, allowe
 
 def _within_allowed(start: int, end: int, lowered: str, allowed: list[str], min_words: int = 4) -> bool:
     """True when the matched phrase, with the words around it (at least `min_words` in all), is said exactly as an
-    allowed claim says it: "your results within 28 days" passes for "... receive your results within 28 days", while
+    allowed claim says it: "your guide within 14 days" passes for "... receive your guide within 14 days", while
     "see results within a week" does not."""
     if not allowed:
         return False

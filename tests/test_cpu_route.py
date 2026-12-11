@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "ci"))
 def samples_env(tmp_path, monkeypatch):
     monkeypatch.setenv("HOOKYARD_STORAGE_DIR", str(tmp_path / "store"))
     monkeypatch.setenv("HOOKYARD_SAMPLES_DIR", str(tmp_path / "samples"))
-    monkeypatch.setenv("HOOKYARD_SAMPLES_FOLDER", "real/qoves-spec-test")
+    monkeypatch.setenv("HOOKYARD_SAMPLES_FOLDER", "real/sample-spec-test")
     return tmp_path
 
 
@@ -33,9 +33,9 @@ def test_repo_samples_keeps_files_and_publishes_finished_videos_only(samples_env
     v = st.put("profiles/3/videos/12.mp4", b"\x00" * 1000)
     st.put("profiles/3/variants/5-A.mp4", b"\x00" * 900)
     assert not v.startswith("http")                       # rows get no media_url
-    assert st.media_key("profiles/3/videos/12.mp4") == "samples:real/qoves-spec-test/video-12.mp4"
-    assert st.media_key("profiles/3/variants/5-A.mp4") == "samples:real/qoves-spec-test/variant-5-A.mp4"
-    out = samples_env / "samples" / "real" / "qoves-spec-test"
+    assert st.media_key("profiles/3/videos/12.mp4") == "samples:real/sample-spec-test/video-12.mp4"
+    assert st.media_key("profiles/3/variants/5-A.mp4") == "samples:real/sample-spec-test/variant-5-A.mp4"
+    out = samples_env / "samples" / "real" / "sample-spec-test"
     assert sorted(p.name for p in out.iterdir()) == ["variant-5-A.mp4", "video-12.mp4"]
 
 
@@ -194,10 +194,10 @@ def test_cards_are_neutral_typographic_and_inside_the_card_box(tmp_path):
     from PIL import Image
 
     from hookyard_engine.media import cards
-    allowed = ["The analysis covers more than 160 assessments of your face", "You get an updated analysis each year"]
-    items = cards.cards_from_kit(["160+ assessments", "Personalised protocol", "Results within 28 days"], allowed, tmp_path)
+    allowed = ["The guide covers more than 40 skin checkpoints", "You get an updated guide each year"]
+    items = cards.cards_from_kit(["40+ skin checkpoints", "Personalised routine", "Guide within 14 days"], allowed, tmp_path)
     assert [i["kind"] for i in items] == ["card"] * 3
-    assert items[0]["tags"] == ["160", "assessments"]          # own words only: never "face" or "analysis"
+    assert sorted(items[0]["tags"]) == ["checkpoints", "skin"]          # own words only: never "guide"
     im = Image.open(items[0]["path"]).convert("RGB")
     assert im.size == (safe.W, safe.H)
     x0, y0, x1, y1 = broll.CARD_BOX
@@ -212,13 +212,13 @@ def test_cards_are_neutral_typographic_and_inside_the_card_box(tmp_path):
 
 def test_cards_are_placed_on_point_beats_and_keep_captions_in_place():
     from hookyard_engine.media.timeline import OutBeat
-    beats = [OutBeat(0, "hook", "", 0, 3), OutBeat(1, "situation", "", 3, 8), OutBeat(2, "point", "the 160 assessments", 8, 12),
-             OutBeat(3, "point", "personalised protocol letter", 12, 16), OutBeat(4, "cta", "", 16, 20)]
-    items = broll.load_items([{"path": "a.png", "kind": "card", "tags": ["160", "assessments"]},
-                              {"path": "b.png", "kind": "card", "tags": ["protocol", "letter"]}])
+    beats = [OutBeat(0, "hook", "", 0, 3), OutBeat(1, "situation", "", 3, 8), OutBeat(2, "point", "the 40 skin checkpoints", 8, 12),
+             OutBeat(3, "point", "personalised routine letter", 12, 16), OutBeat(4, "cta", "", 16, 20)]
+    items = broll.load_items([{"path": "a.png", "kind": "card", "tags": ["40", "skin", "checkpoints"]},
+                              {"path": "b.png", "kind": "card", "tags": ["routine", "letter"]}])
     plan = broll.plan_broll(beats, items)
     assert [(p.mode, p.item) for p in plan] == [("card", 0), ("card", 1)]
-    words = [cap.CapWord(w, 8.6 + i * 0.3, 8.8 + i * 0.3) for i, w in enumerate("it covers more than 160 assessments".split())]
+    words = [cap.CapWord(w, 8.6 + i * 0.3, 8.8 + i * 0.3) for i, w in enumerate("it covers more than 40 skin checkpoints".split())]
     avoid = [(p.start, p.end, broll.product_box(p.mode)) for p in plan]
     ds = cap.caption_dialogues(words, cap.rough_measure, avoid=avoid)
     assert ds and all(f"\\pos({safe.W // 2},{safe.CAPTION_CENTER_Y})" in d.text for d in ds)
@@ -234,10 +234,11 @@ def test_card_segment_graph_overlays_the_full_frame_with_fades():
 
 
 # ---- voice and make-video maths ---------------------------------------------------------------------------------------
-def test_brand_words_and_web_addresses_are_spoken_as_words():
+def test_kit_pronunciations_and_web_addresses_are_spoken_as_words():
     from hookyard_engine.departments.voice import speakable
-    t = speakable("QOVES maps it. See how the analysis works at qoves.com", "QOVES Personalized Report")
-    assert t == "Qoves maps it. See how the analysis works at qoves dot com"
+    t = speakable("Lumavale maps it. See how the guide works at lumavale.example", "", {"Lumavale": "Loo-ma-vale"})
+    assert t == "Loo-ma-vale maps it. See how the guide works at lumavale dot example"
+    assert speakable("ACME maps it", "ACME Widgets") == "ACME maps it"      # nothing brand-specific: the kit decides
     assert speakable("Try USB-C", "Lamp") == "Try USB-C"
     assert speakable("Say gif", "", {"gif": "jif"}) == "Say jif"
 
@@ -291,9 +292,9 @@ def test_a_resumed_batch_reads_the_voice_again_when_its_files_are_not_in_this_ru
 
 def test_a_card_is_shown_only_when_it_says_what_the_beat_says():
     from hookyard_engine.media.timeline import OutBeat
-    items = broll.load_items([{"path": "a.png", "kind": "card", "tags": ["160", "assessments"], "label": "160+ assessments"}])
-    beats = [OutBeat(0, "point", "a report on a tablet", 0, 4, "The report includes before-and-after visualisations."),
-             OutBeat(1, "point", "", 4, 8, "The analysis covers more than 160 assessments of your face.")]
+    items = broll.load_items([{"path": "a.png", "kind": "card", "tags": ["40", "skin", "checkpoints"], "label": "40+ skin checkpoints"}])
+    beats = [OutBeat(0, "point", "a report on a tablet", 0, 4, "The guide includes a simple routine."),
+             OutBeat(1, "point", "", 4, 8, "The guide covers more than 40 skin checkpoints.")]
     assert [(p.mode, p.start) for p in broll.plan_broll(beats, items)] == [("card", 4.5)]
 
 

@@ -24,18 +24,16 @@ def spoken_text(script: dict) -> str:
     return " ".join(ln if ln[-1] in ".!?" else ln + "." for ln in lines)
 
 
-_DOMAIN = re.compile(r"\b([A-Za-z0-9-]+)\.(com|org|net|io|co|app|ai)\b")
+_DOMAIN = re.compile(r"\b([A-Za-z0-9-]+)\.(com|org|net|io|co|app|ai|example)\b")
 
 
 def speakable(text: str, product_name: str = "", pronunciations: dict | None = None) -> str:
     """What the voice is given (the captions keep the script's own spelling): a brand kit's pronunciations first
-    ({"word": "spoken form"}), then web addresses read as "name dot com", then an all-capitals brand word of the product
-    name read as a word ("QOVES" -> "Qoves") instead of spelled out letter by letter."""
+    ({"word": "spoken form"}, e.g. a brand name that must be read as a word), then web addresses read as "name dot com".
+    `product_name` is kept for callers; nothing is brand-specific here."""
     for word, spoken in (pronunciations or {}).items():
         text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", spoken, text)
     text = _DOMAIN.sub(lambda m: f"{m.group(1)} dot {m.group(2)}", text)
-    for tok in re.findall(r"\b[A-Z]{4,}\b", product_name or ""):
-        text = re.sub(rf"\b{tok}\b", tok.capitalize(), text)
     return text
 
 

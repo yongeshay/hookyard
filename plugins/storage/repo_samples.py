@@ -4,7 +4,7 @@ HOOKYARD_STORAGE=repo_samples.
 - Every file lives under HOOKYARD_STORAGE_DIR (one runner, or carried between the jobs of a workflow as an artifact).
   URIs look like `repo-samples://<key>`.
 - A finished video or variant (`profiles/<id>/videos/*.mp4`, `profiles/<id>/variants/*.mp4`) is also copied to
-  HOOKYARD_SAMPLES_DIR/<HOOKYARD_SAMPLES_FOLDER>/ (for example `real/qoves-spec-test/`), which the workflow pushes to
+  HOOKYARD_SAMPLES_DIR/<HOOKYARD_SAMPLES_FOLDER>/ (for example `real/<slug>/`), which the workflow pushes to
   the orphan `samples` branch with ci/push_samples.sh. Its `media_key` is `samples:<folder>/<file>` (the branch path),
   and rows get no `media_url` (the dashboard shows "preview unavailable").
 - The samples branch refuses files over 8 MB, so put() refuses a finished video over 8,000,000 bytes (encode smaller).

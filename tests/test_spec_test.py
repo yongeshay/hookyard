@@ -1,4 +1,4 @@
-"""Spec-test profiles (a private test with a real third-party brand): loader, hard refusal to schedule, publish or
+"""Spec-test profiles (a private test of a brand you are not affiliated with): loader, hard refusal to schedule, publish or
 advertise in every mode, row marks, and the chain stopping after the variants."""
 import json
 from datetime import datetime, timezone
@@ -19,7 +19,7 @@ from hookyard_engine.safety import SandboxRecorder
 from hookyard_engine.worker import run_until_idle
 
 ROOT = Path(__file__).resolve().parents[1]
-BRAND = ROOT / "brands" / "qoves-spec-test.json"
+BRAND = ROOT / "brands" / "sample-spec-test.json"
 
 
 def kit():
@@ -43,20 +43,20 @@ def test_the_brand_file_is_a_spec_test_and_keeps_its_rules():
 
 
 def test_loader_creates_a_real_profile_once_and_is_idempotent(conn):
-    first = load(conn, kit(), source="brands/qoves-spec-test.json")
+    first = load(conn, kit(), source="brands/sample-spec-test.json")
     assert first["created"] and first["changed"]
-    again = load(conn, kit(), source="brands/qoves-spec-test.json")
+    again = load(conn, kit(), source="brands/sample-spec-test.json")
     assert not again["created"] and not again["changed"] and again["profile_id"] == first["profile_id"]
     pid = first["profile_id"]
     p = conn.execute("select * from profiles where id=%s", (pid,)).fetchone()
-    assert p["is_demo"] is False and p["slug"] == "qoves-spec-test" and len(p["allowed_claims"]) == 8
+    assert p["is_demo"] is False and p["slug"] == "sample-spec-test" and len(p["allowed_claims"]) == 8
     assert conn.execute("select count(*)::int n from brand_kits where profile_id=%s", (pid,)).fetchone()["n"] == 1
     assert conn.execute("select value from settings where profile_id=%s and key='spec_test'", (pid,)).fetchone()["value"] is True
     brief = load_brief(conn, pid)
     assert brief["spec_test"] and brief["tone_rules"] and brief["banned_categories"] and brief["call_to_action"]
     # an edited file updates the same kit in place
     changed = kit()
-    changed["call_to_action"] = "See how the analysis works at qoves.com today"
+    changed["call_to_action"] = "See how the guide works at lumavale.example today"
     assert load(conn, changed)["changed"]
     assert conn.execute("select count(*)::int n from brand_kits where profile_id=%s", (pid,)).fetchone()["n"] == 1
 

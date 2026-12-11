@@ -10,7 +10,7 @@ Everything here is done by you, by hand. Paste secrets yourself. Never send a pa
 
 ## Do first (unlocks the live site)
 
-1. **Set the owner passcode.** Open https://vercel.com/shays-projects-2650810c/hookyard/settings/environment-variables . Add `HOOKYARD_OWNER_PASSCODE`, a long random value (16+ characters), for Production. Then Deployments, Redeploy. About 5 minutes. Free. Until you do, the live site is read-only and shows only the demo brand. After it, the site asks for the passcode at `/login`, and New profile, Settings and Approve work.
+1. **Set the owner passcode.** Open https://vercel.com/<vercel-team>/hookyard/settings/environment-variables . Add `HOOKYARD_OWNER_PASSCODE`, a long random value (16+ characters), for Production. Then Deployments, Redeploy. About 5 minutes. Free. Until you do, the live site is read-only and shows only the demo brand. After it, the site asks for the passcode at `/login`, and New profile, Settings and Approve work.
 2. **Walk the site, then Approve the first batch.** The batch (3 test posts) waits on your Approve screen. In sandbox, approving only records what would happen.
 
 ## To make more and better videos
@@ -19,7 +19,7 @@ Everything here is done by you, by hand. Paste secrets yourself. Never send a pa
 2. **Decide on a card.** A card raises the free credit to $30 a month and unlocks GPU. Modal can charge the card for anything used beyond the free credit, so set a spending limit in Modal first. It does not change the build's own $3 Modal stop or your `HOOKYARD_COST_CAP_USD` (default 0).
 3. After adding a card, ask the assistant to run the GPU test. It measures real GPU speed.
 4. **Stronger script writer (optional, paid).** Free Gemini quota limits script quality. A stronger model is a plug-in switch. To raise limits, turn on billing at https://aistudio.google.com/apikey . Price not stated in the docs.
-5. **Live trend feeds.** Add as GitHub secrets at https://github.com/yongeshay/hookyard/settings/secrets/actions :
+5. **Live trend feeds.** Add as GitHub secrets at https://github.com/<owner>/hookyard/settings/secrets/actions :
    - `YOUTUBE_API_KEY`: sign in at https://console.cloud.google.com/ , enable https://console.cloud.google.com/apis/library/youtube.googleapis.com , create a key at https://console.cloud.google.com/apis/credentials and limit it to "YouTube Data API v3". 15 minutes. Free.
    - `META_AD_LIBRARY_TOKEN`: first confirm identity at https://www.facebook.com/ID (can take days), make an app at https://developers.facebook.com/apps/ , make a token at https://developers.facebook.com/tools/explorer/ . It expires, so expect to refresh it. Ads outside the EU are mostly not returned, so `HOOKYARD_META_AD_COUNTRIES` defaults to `DE`.
    - Without these keys a built-in list of 40 trend formats is used. No TikTok or Instagram trend feed exists.

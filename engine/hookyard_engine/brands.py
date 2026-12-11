@@ -3,16 +3,18 @@
   python -m hookyard_engine.brands load brands/<slug>.json [--demo]     # DATABASE_URL from the environment
   python -m hookyard_engine.brands show <slug>
 
-A brand file (see brands/qoves-spec-test.json) holds: slug, name, product {name, url, what_it_is, how_it_works},
+A brand file (see brands/sample-spec-test.json) holds: slug, name, product {name, url, what_it_is, how_it_works},
 audience, brand_voice, tone_rules, allowed_claims, required_on_screen_disclaimer, reviews, media, cutaway_cards,
-call_to_action, music, and for a private test of a real third-party brand `spec_test: true` with a `spec_note`.
+call_to_action, music, optional pronunciations {word: spoken form} and caption_hint (a short word list for the caption
+transcriber, "" for none), and for a private spec test of a brand you are not affiliated with `spec_test: true` with a
+`spec_note`. Kits are read from env HOOKYARD_BRANDS_DIR if set, else ./brands.
 
 What is written (existing columns and jsonb fields only, no schema change):
 - profiles: slug, name, allowed_claims, is_demo (false unless --demo: a brand file is real data)
 - brand_kits (the newest kit of the profile is updated in place, or one is created): product_name, product_url,
   voice_notes, extra = {description, how_it_works, audience, category, reviews, media, music, spec_test, spec_note,
   tone_rules, banned_categories (from the tone rules, see claims.tone_categories), required_on_screen_disclaimer,
-  cutaway_cards, call_to_action, pronunciations, source_file}
+  cutaway_cards, call_to_action, pronunciations, caption_hint, source_file}
 - settings (per profile): spec_test = true for a spec-test profile (the dashboard reads it); removed otherwise.
 Loading the same file twice changes nothing.
 """
@@ -22,6 +24,7 @@ import argparse
 import json
 import re
 import sys
+import os
 from pathlib import Path
 
 import psycopg
@@ -35,6 +38,17 @@ SPEC_LABEL = "SPEC TEST · not affiliated with the brand"
 
 class BrandFileError(ValueError):
     pass
+
+
+def brands_dir() -> Path:
+    """Directory the brand kits are read from: env HOOKYARD_BRANDS_DIR if set, else ./brands."""
+    return Path(os.environ.get("HOOKYARD_BRANDS_DIR") or "brands")
+
+
+def brand_path(slug: str) -> Path:
+    if not SLUG_RE.match(str(slug)):
+        raise BrandFileError(f"bad slug {slug!r}")
+    return brands_dir() / f"{slug}.json"
 
 
 def read_brand(path: str | Path) -> dict:
@@ -64,6 +78,7 @@ def kit_extra(data: dict, source: str = "") -> dict:
         "cutaway_cards": [str(c) for c in data.get("cutaway_cards") or []],
         "call_to_action": data.get("call_to_action") or "",
         "pronunciations": data.get("pronunciations") or {},
+        "caption_hint": data.get("caption_hint"),
         "spec_test": bool(data.get("spec_test")), "source_file": source,
     }
     if data.get("spec_test"):

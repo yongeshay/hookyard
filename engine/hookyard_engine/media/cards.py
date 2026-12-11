@@ -74,8 +74,8 @@ def make_card(text: str, out: str | Path) -> Path:
 
 def tags_for(text: str, allowed_claims: list[str] | None = None, brand_words: set[str] | None = None) -> list[str]:
     """Words the B-roll picker matches against a beat (its line and shot note): the card's OWN content words only.
-    Widening them with the words of the allowed claim they come from ("face", "analysis") put "160+ assessments" over a
-    line about before-and-after visualisations in the first real video; a card must say what the beat says.
+    Widening them with the words of the allowed claim they come from (e.g. "guide", "report") put a "40+ checkpoints" card over a
+    line about something else; a card must say what the beat says.
     `allowed_claims` is kept for callers and not used."""
     own = {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOP and len(w) >= 3}
     return sorted(own - (brand_words or set()))

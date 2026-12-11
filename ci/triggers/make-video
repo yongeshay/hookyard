@@ -1,6 +1,3 @@
-qoves-spec-test
-nonce=r5
-mode=full
-reuse_clips_run=48708642950
-model=gemini-3.7-flash
-# re-edit 3: cards match on their own words only
+sample-spec-test
+nonce=r1
+mode=script

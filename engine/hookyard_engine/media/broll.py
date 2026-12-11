@@ -67,7 +67,7 @@ def pick(items: list[BrollItem], shot: str, used: set[int]) -> int:   # -1: no c
     if items and all(it.kind == "card" for it in items):
         best = sorted(range(len(items)), key=lambda i: (i in used, -overlap(i), i))[0]
         # a card is shown only when it says what the beat says: a card about something else reads as a second,
-        # unrelated claim (first real video: "160+ assessments" over a line about visualisations)
+        # unrelated claim (e.g. a "40+ checkpoints" card over a line about the routine)
         return best if overlap(best) > 0 else -1
     scored = sorted(range(len(items)), key=lambda i: (-overlap(i), i in used, i))
     return scored[0]

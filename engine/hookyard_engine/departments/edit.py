@@ -371,7 +371,7 @@ def compose(ctx, payload):
             broll_items = cards_from_kit(extra["cutaway_cards"], ctx.allowed_claims, root / "cards", kit.get("product_name") or "")
         notices = spec_notices(extra)
         inp = EditInputs(presenter, voice, shots, broll=broll_items, music=music_cfg,
-                         vocab=vocab_hint(kit.get("product_name") or ""),
+                         vocab=vocab_hint(kit.get("product_name") or "", extra.get("caption_hint")),
                          label=LabelOpts(required, safe.label_position(payload.get("platform"), cfg.get("label_position"))), music_seed=script["id"],
                          framing=framing_for(payload.get("face")), notices=notices)
         base = edit_video(inp, root / "work")
@@ -408,13 +408,13 @@ def compose(ctx, payload):
     return {"video_id": video_id, "gates_ok": ok}
 
 
-def vocab_hint(product_name: str) -> str:
-    """A SHORT hint for whisper: the brand word, not a long product title. A long hint that the voice also says
-    early on makes whisper skip those first words (seen with "QOVES Personalized Report (yearly membership)": caption
-    coverage fell to 9%; even "QOVES." alone mis-timed the first pass)."""
+def vocab_hint(product_name: str, kit_hint: str | None = None) -> str:
+    """A SHORT hint for whisper: the brand word, not a long product title (a long hint that the voice also says early on
+    makes whisper skip those first words). A brand kit can set its own `caption_hint` ("" for no hint at all); otherwise
+    the first words of the product name are used."""
+    if kit_hint is not None:
+        return str(kit_hint)
     words = product_name.split("(")[0].split()
-    if words and words[0].isupper() and len(words[0]) >= 4:
-        return ""          # an invented all-capitals brand word (QOVES): whisper mis-times the opening with it as a hint
     return (" ".join(words[:2]) if len(words) <= 2 else words[0]) + "." if words else ""
 
 

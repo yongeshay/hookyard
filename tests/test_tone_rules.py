@@ -1,4 +1,4 @@
-"""A brand kit's tone rules as extra banned categories (facial-analysis spec-test kit): the deterministic gate, the
+"""A brand kit's tone rules as extra banned categories (sample spec-test kit): the deterministic gate, the
 reviewer rubric, the writer's prompt, the angles, and the kit's own call to action."""
 import pytest
 
@@ -58,29 +58,29 @@ BAD = [
     ("Become more aтtractive this year.", "outcome promise"),
     ("Your d a t i n g life starts here.", "outcome promise"),
     # numbers the kit does not give
-    ("Upload five photos to receive your results within 28 days.", "invented number"),
+    ("Upload five photos to receive your guide within 14 days.", "invented number"),
     ("Answer twelve quick questions first.", "invented number"),
 ]
 
 CLEAN = [
-    "The analysis covers more than 160 assessments of your face.",
-    "You upload photos and receive your results within 28 days.",
-    "You receive a personalised protocol letter from the QOVES team.",
-    "The guidance focuses on non-surgical methods.",
-    "The report includes before-and-after visualisations of potential changes.",
+    "The guide covers more than 40 skin checkpoints.",
+    "You upload photos and receive your guide within 14 days.",
+    "You receive a personalised routine letter from the Lumavale team.",
+    "The guidance focuses on everyday skincare habits.",
+    "The guide includes a simple morning and evening routine.",
     "You can message the care team from your dashboard.",
     "Membership is yearly and you can cancel anytime.",
-    "You get an updated analysis each year.",
-    "See how the analysis works at qoves.com",
+    "You get an updated guide each year.",
+    "See how the guide works at lumavale.example",
     "Curious how a face gets measured, feature by feature?",
     "Take photos in daylight: front, left and right.",
-    "Your report arrives within twenty-eight days.",
+    "Your guide arrives within fourteen days.",
     "Tell it about your routine, your sleep and your goals first.",
     "Every feature gets its own note, written in plain words.",
     "Here's what a feature-by-feature report actually looks like.",
     "Answer a few questions about yourself, then upload your photos.",
     "Grooming questions without the guesswork.",
-    "Read the protocol letter at your own pace.",
+    "Read the routine letter at your own pace.",
 ]
 
 
@@ -109,7 +109,7 @@ def test_tone_rules_only_apply_to_the_profile_that_has_them():
 
 
 def test_an_allowed_claim_said_word_for_word_is_not_a_results_promise():
-    assert check_claims("Upload photos and receive your results within 28 days.", ALLOWED, banned_categories=BANNED).ok
+    assert check_claims("Upload photos and receive your guide within 14 days.", ALLOWED, banned_categories=BANNED).ok
     assert not check_claims("You will see results within a week.", ALLOWED, banned_categories=BANNED).ok
 
 
@@ -125,7 +125,7 @@ def test_check_items_applies_the_brief_categories_and_the_shot_notes():
             return {it["id"]: {"ok": True, "reasons": []} for it in items}
     brief = {"banned_categories": BANNED}
     items = [Item(1, "Curious how a face gets measured?", "hook"),
-             Item(2, "Read the protocol letter at your own pace.", "script", on_screen=["Text on screen: look more attractive"])]
+             Item(2, "Read the routine letter at your own pace.", "script", on_screen=["Text on screen: look more attractive"])]
     out = check_items(Reviewer(), items, brief, ALLOWED, [])
     assert out[1].ok and not out[2].ok and "on screen" in out[2].reasons[0]
 

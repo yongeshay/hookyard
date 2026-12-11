@@ -4,6 +4,8 @@ A white-label AI short-video studio. One brand brief goes in; finished vertical 
 
 Full plan: [docs/PLAN.md](docs/PLAN.md) (short version: [docs/PLAN-simple.md](docs/PLAN-simple.md)). Status: [docs/PROGRESS.md](docs/PROGRESS.md).
 
+**Licence:** all rights reserved for now (no licence has been chosen; viewing the code does not grant permission to use, copy or redistribute it).
+
 ## Layout
 
 | Path | What it is |
@@ -81,8 +83,9 @@ States the dashboard can show:
 
 ## Make a video for a brand (free route, no Modal)
 
-1. Put the brand kit in `brands/<slug>.json` (format: `brands/qoves-spec-test.json`; `spec_test: true` plus a `spec_note` for
-   a private test with a real brand you are not affiliated with). Load or update it by hand with
+1. Put the brand kit in `brands/<slug>.json` (format: `brands/sample-spec-test.json`, a fictional brand; `spec_test: true` plus a `spec_note` for
+   a private third-party brand spec test). Kits are read from the directory in `HOOKYARD_BRANDS_DIR` if set, else `./brands`;
+   a video workflow also accepts a slug whose profile already exists in the database (no kit file needed). Load or update it by hand with
    `PYTHONPATH=engine:. python -m hookyard_engine.brands load brands/<slug>.json` (idempotent by slug, real data: `is_demo` false).
 2. Read the script first (a few runner-minutes): on branch `real-video-cpu` write `ci/triggers/make-video` as
    ```
@@ -132,3 +135,11 @@ python -m hookyard_engine.worker --drain     # run all due jobs, then exit
 - `.github/workflows/engine-run.yml` runs every due pipeline job on the live database every 6 hours (once on `main`), within 25 minutes, 200 jobs and 30 Gemini calls per run; Modal only when the monthly Modal budget and `HOOKYARD_MODAL_PAUSED_UNTIL` allow it. Writes `status/engine-run.json`.
 - The daily `trends-daily` job in `pipeline-smoke.yml` adds trend rows to the live database for every real profile with a brand kit.
 - `.github/workflows/verify-secrets.yml` checks the GitHub Actions secrets work and writes `status/verify-secrets.json` to `ci-status`.
+
+## Public repo safety
+
+- No workflow uses `pull_request`, `pull_request_target` or `workflow_run`. Every workflow starts only from `push` (to a named branch or on a trigger file), `schedule` or `workflow_dispatch`, so a fork or a pull request from a stranger never runs with this repository's secrets, and only people with write access can start one that writes to the `ci-status` or `samples` branches.
+- Every workflow declares `permissions` (`contents: write` is needed to write the status and sample branches; `actions: read` for make-video). Secrets are read only in workflows that start from the triggers above; nothing prints them.
+- Recommended repository settings: Actions > "Fork pull request workflows from outside collaborators": require approval for all; keep the default token read-only for workflows that do not declare permissions; protect `main` (reviews required) so a schedule cannot run changed code unreviewed; keep secrets as repository or environment secrets, never in files.
+- The `ci-status` and `samples` branches are public too: they hold run summaries and sample videos (no secrets, error text is scrubbed). Third-party brand kits are never committed: put them in a private directory and point `HOOKYARD_BRANDS_DIR` at it. The only brand kit in this repo is the fictional `brands/sample-spec-test.json`.
+- Account names in the docs are placeholders (`<owner>`, `<vercel-team>`, `<modal-workspace>`).

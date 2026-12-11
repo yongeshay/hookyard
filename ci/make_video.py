@@ -248,7 +248,7 @@ def film_job(conn, plugins, pid: int, script_id: int, runs: list[dict], st: dict
 
 def cmd_prepare(a) -> int:
     from hookyard_engine import queue
-    from hookyard_engine.brands import load as load_brand, read_brand
+    from hookyard_engine.brands import brand_path, load as load_brand, read_brand
     from hookyard_engine.brandkit import load_brief
     from hookyard_engine.departments.creators import plan_clips
     from hookyard_engine.pipeline import start_brief
@@ -262,9 +262,16 @@ def cmd_prepare(a) -> int:
     runs: list[dict] = []
     plugins, conn, settings = plugins_and_conn()
     try:
-        data = read_brand(ROOT / "brands" / f"{a.slug}.json")
-        with conn.transaction():
-            loaded = load_brand(conn, data, is_demo=False, source=f"brands/{a.slug}.json")
+        path = brand_path(a.slug)        # HOOKYARD_BRANDS_DIR if set, else ./brands
+        if path.exists():
+            data = read_brand(path)
+            with conn.transaction():
+                loaded = load_brand(conn, data, is_demo=False, source=f"brands/{a.slug}.json")
+        else:                            # no kit file: use the profile already in the database, if there is one
+            row = conn.execute("select id from profiles where slug=%s and is_demo is false", (a.slug,)).fetchone()
+            if not row:
+                raise RuntimeError(f"no brand kit file {path} and no profile {a.slug!r} in the database")
+            loaded = {"profile_id": row["id"], "created": False, "changed": False}
         pid = loaded["profile_id"]
         st["profile"] = {**loaded, "is_demo": False}
         brief = load_brief(conn, pid)

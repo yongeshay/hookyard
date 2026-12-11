@@ -1,0 +1,48 @@
+{
+  "slug": "sample-spec-test",
+  "name": "Lumavale Skin Studio (fictional sample, spec test)",
+  "spec_test": true,
+  "spec_note": "Fictional sample brand used to exercise the spec-test feature. Lumavale Skin Studio does not exist; every claim here is invented. It is not affiliated with any real company. Never publish.",
+  "product": {
+    "name": "Lumavale Skin Studio Personal Guide (yearly membership)",
+    "url": "https://lumavale.example/",
+    "what_it_is": "An invented skincare guidance service. You answer questions about your routine, upload photos from a few angles, and receive a written guide with a personalised routine.",
+    "how_it_works": [
+      "Tell the studio about your routine and goals",
+      "Upload photos from a few angles",
+      "Receive your guide within 14 days"
+    ]
+  },
+  "audience": "Adults (18+) who are curious about skincare and want structured guidance rather than guesswork. Never address or depict minors.",
+  "brand_voice": "Calm, friendly, factual. Curious rather than judgemental. Plain words.",
+  "tone_rules": [
+    "No shaming or insecurity-baiting: never tell the viewer something is wrong with their skin",
+    "No promises about results, attractiveness, dating, status or confidence",
+    "No medical, surgical or treatment claims",
+    "No comparisons with other services, no superlatives",
+    "No prices",
+    "No customer counts, follower counts, ratings or testimonials"
+  ],
+  "allowed_claims": [
+    "The guide covers more than 40 skin checkpoints",
+    "You receive a personalised routine letter from the Lumavale team",
+    "The guidance focuses on everyday skincare habits",
+    "You upload photos and receive your guide within 14 days",
+    "The guide includes a simple morning and evening routine",
+    "You can message the care team from your dashboard",
+    "Membership is yearly and you can cancel anytime",
+    "You get an updated guide each year"
+  ],
+  "required_on_screen_disclaimer": "Results vary. Not a medical service.",
+  "pronunciations": {"Lumavale": "Loo-ma-vale"},
+  "reviews": [],
+  "media": [],
+  "cutaway_cards": [
+    "40+ skin checkpoints",
+    "Personalised routine",
+    "Everyday habits",
+    "Guide within 14 days"
+  ],
+  "call_to_action": "See how the guide works at lumavale.example",
+  "music": "off"
+}

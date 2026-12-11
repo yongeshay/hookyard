@@ -70,7 +70,6 @@ jobs:
               lines = [l.strip() for l in open("ci/triggers/make-video") if l.strip() and not l.startswith("#")]
               slug, kv = lines[0], dict(l.split("=", 1) for l in lines[1:] if "=" in l)
           assert re.match(r"^[a-z0-9][a-z0-9-]{1,62}$", slug), "bad slug"
-          assert os.path.exists(f"brands/{slug}.json"), "no brand file"
           mode = kv.get("mode", "full"); assert mode in ("script", "full")
           nonce = re.sub(r"[^A-Za-z0-9_.-]", "", kv.get("nonce", "1"))[:40] or "1"
           shards = str(max(1, min(8, int(kv.get("shards", "6")))))
