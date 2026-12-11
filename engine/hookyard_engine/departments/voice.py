@@ -60,13 +60,23 @@ def synthesize(ctx, payload):
                                     (av["meta"] or {}).get("voice_group") if av else None)["id"]
     name = next((v["name"] for v in voice.list_voices() if v["id"] == voice_id), voice_id)
     ctx.log("Voice caster", f"voice {name} cast for presenter {payload.get('presenter', '?')}")
-    ctx.log("Read director", "read direction set: presenter voice, upbeat, direct; one take per line")
     product, prons = _kit_speech(ctx)
-    text = speakable(spoken_text(script), product, prons)
-    audio, speed = voice.synthesize(text, voice_id), 1.0
     lo, hi = READ_WINDOW_S
+    directed = bool(getattr(voice, "directed", False))
+    if directed:      # the read director: sentence by sentence, beat pauses, energy per beat, brand pronunciations
+        shots = [{"beat": x.get("beat"), "line": x.get("line")} for x in (script.get("shots") or [])]
+        audio = voice.read_script({"shots": shots, "body": script["body"]}, voice_id, pronunciations=prons, product_name=product)
+        speed = 1.0
+        from .. import direction
+        ctx.log("Read director", direction.direct({"shots": shots, "body": script["body"]}, pronunciations=prons, product_name=product).describe()
+                + f"; style {audio.meta.get('style')}, pauses x{audio.meta.get('pause_scale')}, timings {audio.meta.get('timing_source')}")
+        text = ""
+    else:
+        ctx.log("Read director", "read direction set: presenter voice, upbeat, direct; one take per line")
+        text = speakable(spoken_text(script), product, prons)
+        audio, speed = voice.synthesize(text, voice_id), 1.0
     for _ in range(2):   # at most two re-reads at a steadier or brisker pace, so the video lands inside the edit's 20-32 s gate
-        if not getattr(voice, "supports_speed", False) or lo <= audio.duration_s <= hi:
+        if directed or not getattr(voice, "supports_speed", False) or lo <= audio.duration_s <= hi:
             break
         target = lo + 1.0 if audio.duration_s < lo else hi - 1.0
         speed = round(min(max(speed * audio.duration_s / target, SPEED_LIMITS[0]), SPEED_LIMITS[1]), 3)
@@ -85,9 +95,12 @@ def synthesize(ctx, payload):
                           duration_s=audio.duration_s)
     hook_audio = {}
     for h in variant_hooks(ctx.conn, ctx.profile_id, payload["batch_key"], script["hook_id"], payload.get("variants", 20)):
-        line = speakable(h["text"].strip(), product, prons)
-        line = line if line[-1:] in ".!?" else line + "."
-        a = voice.synthesize(line, voice_id, speed=speed) if speed != 1.0 else voice.synthesize(line, voice_id)
+        if directed:
+            a = voice.read_line(h["text"].strip(), voice_id, pronunciations=prons, product_name=product)
+        else:
+            line = speakable(h["text"].strip(), product, prons)
+            line = line if line[-1:] in ".!?" else line + "."
+            a = voice.synthesize(line, voice_id, speed=speed) if speed != 1.0 else voice.synthesize(line, voice_id)
         hook_audio[str(h["id"])] = {"audio_uri": ctx.plugins.storage.put(f"{key}.hook{h['id']}.{_ext(a)}", a.data),
                                     "duration_s": a.duration_s, "text": h["text"], "mime": a.mime}
     if hook_audio:
@@ -95,6 +108,6 @@ def synthesize(ctx, payload):
                                 f"{min(v['duration_s'] for v in hook_audio.values()):.1f} to {max(v['duration_s'] for v in hook_audio.values()):.1f}s")
     ctx.next_job("creators.render", {**payload, "voice_id": voice_id, "voice_track_id": track_id, "voice_uri": uri,
                                      "voice_s": audio.duration_s, "voice_mime": audio.mime, "voice_words": words,
-                                     "hook_audio": hook_audio}, str(script["id"]))
+                                     "hook_audio": hook_audio, **({"voice_pauses": audio.meta["voice_pauses"]} if audio.meta.get("voice_pauses") else {})}, str(script["id"]))
     return {"voice_track_id": track_id, "duration_s": audio.duration_s, "speed": speed, "hooks_read": len(hook_audio),
             "timed_words": timed}

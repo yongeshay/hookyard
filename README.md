@@ -107,6 +107,32 @@ Settings for this route: `HOOKYARD_AVATAR=local_musetalk` (or `auto`: Modal when
 this route, instead of parking in `waiting_for_gpu_budget`), `HOOKYARD_MUSETALK_DECODER=taesd|full`,
 `HOOKYARD_STORAGE=repo_samples` (`HOOKYARD_STORAGE_DIR`, `HOOKYARD_SAMPLES_DIR`, `HOOKYARD_SAMPLES_FOLDER`).
 
+## Voices (free CPU routes) and the read director
+
+`HOOKYARD_VOICE` picks the voice plug-in (default unchanged: `stub` offline, `kokoro` in make-video):
+
+| Plug-in | What it is | Cost on a 2-vCPU runner (25 s of speech) | Built-in voices |
+|---|---|---|---|
+| `kokoro` | Kokoro-82M, one take of the whole script (today) | seconds | 12 US/UK, women and men |
+| `kokoro_directed` | Kokoro through the read director, livelier voices first; style `natural` = `af_heart` (top-graded American voice), even speed, beats read as one text | seconds | af_bella, af_heart, af_sarah, bf_isabella (women), am_puck, am_fenrir (men) |
+| `chatterbox_turbo` | Chatterbox-Turbo 350M (MIT) through the director | a few minutes | one built-in woman's voice |
+| `chatterbox` | Chatterbox 500M (MIT) with `exaggeration` / `cfg_weight`, through the director | several minutes | one built-in voice (sounds like a man) |
+| `qwen3tts` | Qwen3-TTS 0.6B CustomVoice (Apache-2.0) through the director | several minutes, needs about 6 GB of RAM | vivian, serena (women), ryan, aiden (men) |
+| `chatterbox_female` | Chatterbox 500M on a reference clip we synthesise with Kokoro `af_heart` (no real person's voice); styles `calm`, `lively` | 15 to 25 minutes (CPU) | one synthetic American woman |
+| `gemini_tts` | Google Gemini speech models, free tier (hosted, **about 10 requests a day**); the whole script in ONE request, cached, capped, falls back to local Kokoro; needs `GEMINI_API_KEY` | seconds, no CPU; $0 free, about 0.6 cent a clip if paid | Sulafat, Aoede, Achird, Leda, Zephyr, Kore, Callirrhoe, Laomedeia, Vindemiatrix (women) |
+
+The **read director** (`engine/hookyard_engine/direction.py`) prepares the script for any directed plug-in: one sentence at a time,
+short gaps inside a beat and a real pause between beats (longer after the hook and before the call to action), spoken forms
+(contractions, numbers, "lumavale.example" -> "Loo-ma-vale dot example"), a brighter and faster hook with its key word marked where the model
+can take a mark, a slower clear call to action, and the brand kit's `pronunciations` (`"pronunciations": {"Lumavale": "Loo-ma-vale"}`
+in `brands/<slug>.json`). Models that cannot be sped up (Chatterbox, Qwen3-TTS) get their pauses fitted to the read window
+instead, and the edit stage keeps the pauses (`voice_pauses` in the job payload). Settings: `HOOKYARD_VOICE_STYLE=neutral|expressive|natural|calm|lively`
+(default `expressive`), `HOOKYARD_VOICE_SEED` (default 7; the same seed, text and machine give the same audio).
+Word timings come from the same whisper.cpp alignment the edit stage uses. Models, licences and measurements: `docs/MODELS.md`
+("Voice") and `docs/PROGRESS.md` ("Voice, expressive route"). The A/B set for listening is `real/voice-ab/` on the `samples`
+branch (`ci/triggers/voice-ab` on branch `voice-expressive` runs `.github/workflows/voice-ab.yml`; the numbers are in
+`status/voice-ab.json` on `ci-status`). Round two (American women's voices only: Gemini, Chatterbox on a synthetic reference, natural Kokoro) is on branch `voice-natural`: `ci/triggers/voice-ab2` runs `.github/workflows/voice-ab2.yml`, files `real/voice-ab2/` on `samples`, numbers `status/voice-ab2.json`.
+
 ## Run the tests
 
 ```

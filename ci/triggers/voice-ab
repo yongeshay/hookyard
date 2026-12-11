@@ -1,0 +1,9 @@
+# Push a change to this file on branch voice-expressive to run the voice A/B workflow (.github/workflows/voice-ab.yml).
+# arms: 1 original Kokoro, 2 Kokoro + director, 3/4 Chatterbox neutral/expressive, 5/6 Qwen3-TTS, 7/8 Chatterbox-Turbo; arms=none: no synthesis
+# run 4: finish only. Qwen reads come from run 48814741781 (its publish step stopped on the samples 40 MB limit).
+# holdback=8: arm 8's MP3 stays off `samples` (full: 39.1 MB used), its numbers are still published.
+arms=none
+raw_run=48814741781
+holdback=8
+publish=yes
+# rerun after adding actions: read

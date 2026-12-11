@@ -1,0 +1,238 @@
+name: voice-ab2
+
+# Voice A/B round three (docs/MODELS.md "Voice", docs/PROGRESS.md "Voice, round three"); the files keep the name voice-ab2. Free CPU runners, no Modal, no database.
+# Jobs: probe (list the speech models, no generation request), gemini (arms A, B: ONE request each for the whole script, cached,
+# capped), cb (arms C, D: Chatterbox 500M on a synthetic Kokoro reference; E: Kokoro af_heart natural), finish (level, encode,
+# measure, optional MOS proxy, publish to `samples` voice-ab3 and ci-status status/voice-ab3.json).
+# Trigger: push a change to ci/triggers/voice-ab2 on branch voice-natural (keys are explained in that file).
+on:
+  push:
+    branches: [voice-natural]
+    paths: ["ci/triggers/voice-ab2"]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: voice-ab2
+  cancel-in-progress: false
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+  HK_TOOLS: /home/runner/hk-tools
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  TQDM_DISABLE: "1"
+  PYTHONUNBUFFERED: "1"
+  HOOKYARD_SANDBOX: "1"
+  HOOKYARD_COST_CAP_USD: "0"
+
+jobs:
+  params:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      probe: ${{ steps.p.outputs.probe }}
+      gemini: ${{ steps.p.outputs.gemini }}
+      cb: ${{ steps.p.outputs.cb }}
+      finish: ${{ steps.p.outputs.finish }}
+      mos: ${{ steps.p.outputs.mos }}
+      publish: ${{ steps.p.outputs.publish }}
+      max_requests: ${{ steps.p.outputs.max_requests }}
+      raw_run: ${{ steps.p.outputs.raw_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 ci/voice_ab2_params.py
+
+  probe:
+    needs: params
+    if: needs.params.outputs.probe == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: List speech models (metadata only, no generation request)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 ci/gemini_tts_probe.py probe.json
+          ci/push_status.sh status/voice-ab2-probe.json probe.json
+
+  gemini:
+    needs: params
+    if: needs.params.outputs.gemini != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Gemini request log and cache (a rerun must not spend the day's few requests twice)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/hookyard/gemini-tts
+          key: hk-gemini-tts-v1-${{ github.run_id }}
+          restore-keys: hk-gemini-tts-v1-
+      - name: Python packages
+        run: pip install --quiet "numpy<2" soundfile "psycopg[binary]>=3.1"
+      - name: Gemini arms (one request per arm for the whole script)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HOOKYARD_GEMINI_TTS_DAILY: "8"
+        run: |
+          mkdir -p raw logs
+          python ci/voice_ab2.py synth --arms "${{ needs.params.outputs.gemini }}" --max-requests "${{ needs.params.outputs.max_requests }}" --out raw 2>&1 | tee logs/synth-gemini.log
+          ls raw; cat ~/.cache/hookyard/gemini-tts/requests.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw-gemini
+          path: |
+            raw
+            logs
+          retention-days: 3
+
+  cb:
+    needs: params
+    if: needs.params.outputs.cb == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+      - name: Restore whisper.cpp build and model
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp and fetch the model (cold cache only)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Restore Kokoro and Chatterbox weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hk-hf-voice-kokoro-chatterbox-v1
+      - name: Python packages (torch 2.6 CPU, Kokoro, Chatterbox)
+        run: |
+          pip install --quiet uv
+          uv venv -q --python "$(which python)" /home/runner/venv-cb
+          uv pip install -q -p /home/runner/venv-cb/bin/python torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install -q -p /home/runner/venv-cb/bin/python "setuptools<81" soundfile "numpy<2" "psycopg[binary]>=3.1" praat-parselmouth \
+            kokoro==0.9.4 chatterbox-tts==0.1.7 \
+            "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+          mkdir -p raw logs
+      - name: Arms E (Kokoro natural), C and D (Chatterbox on the synthetic reference)
+        timeout-minutes: 45
+        env:
+          HOOKYARD_WHISPER_CLI: /home/runner/hk-tools/whisper.cpp/build/bin/whisper-cli
+          HOOKYARD_WHISPER_MODEL: /home/runner/hk-tools/whisper.cpp/models/ggml-base.bin
+        run: |
+          set +e
+          for arm in E C D; do
+            /home/runner/venv-cb/bin/python ci/voice_ab2.py synth --arms "$arm" --out raw 2>&1 | tee -a logs/synth-cb.log
+          done
+          ls raw
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raw-cb
+          path: |
+            raw
+            logs
+          retention-days: 3
+
+  finish:
+    needs: [params, gemini, cb]
+    if: always() && needs.params.outputs.finish == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Restore whisper.cpp build and model
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp and fetch the model (cold cache only)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Python packages (numpy, Praat; torch only for the optional MOS proxy)
+        run: |
+          pip install --quiet "numpy<2" soundfile "psycopg[binary]>=3.1" praat-parselmouth
+          if [ "${{ needs.params.outputs.mos }}" = "yes" ]; then pip install --quiet torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu || true; fi
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: raw-*
+          path: parts
+      - name: Raw reads of an earlier run (raw_run=<run id>; artifacts are kept 3 days)
+        if: needs.params.outputs.raw_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: raw-*
+          path: parts
+          run-id: ${{ needs.params.outputs.raw_run }}
+          github-token: ${{ github.token }}
+      - name: Level, encode, measure
+        env:
+          HOOKYARD_WHISPER_CLI: /home/runner/hk-tools/whisper.cpp/build/bin/whisper-cli
+          HOOKYARD_WHISPER_MODEL: /home/runner/hk-tools/whisper.cpp/models/ggml-base.bin
+        run: |
+          mkdir -p raw ab logs
+          for d in parts/*/; do cp -r "$d"raw/. raw/ 2>/dev/null || true; cp -r "$d"logs/. logs/ 2>/dev/null || true; done
+          ls raw
+          mos=""; [ "${{ needs.params.outputs.mos }}" = "yes" ] && mos="--mos"
+          python ci/voice_ab2.py finish --raw raw --out ab --status ab/voice-ab3.json $mos 2>&1 | tee logs/finish.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ab2-set
+          path: ab
+          retention-days: 7
+      - name: Publish the numbers to ci-status, then the MP3s to samples (voice-ab3)
+        if: needs.params.outputs.publish == 'yes'
+        run: |
+          python3 - <<'PY'
+          import json
+          s = json.load(open("ab/voice-ab3.json"))
+          s["github"] = {"sha": "${{ github.sha }}", "run_id": "${{ github.run_id }}", "ref": "${{ github.ref_name }}"}
+          json.dump(s, open("ab/voice-ab3.json", "w"), indent=1)
+          PY
+          ci/push_status.sh status/voice-ab3.json ab/voice-ab3.json
+          for i in 1 2 3; do
+            if ci/push_samples.sh --replace voice-ab3 ab/*.mp3 ab/README.txt; then break; fi
+            echo "samples push $i failed; waiting 30 s"; sleep 30
+          done
+      - name: Logs to ci-status
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          os.makedirs("logs", exist_ok=True)
+          json.dump({f: open(f, errors="replace").read()[-5000:] for f in sorted(glob.glob("logs/*.log"))}, open("logs/summary.json", "w"))
+          PY
+          ci/push_status.sh status/voice-ab2-log.json logs/summary.json

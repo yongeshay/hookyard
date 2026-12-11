@@ -72,6 +72,7 @@ class EditInputs:
     vocab: str = ""                      # product name and other hard words: a short hint for whisper (never the whole script)
     music: dict | None = None            # profile music setting, see media/music.py
     label: LabelOpts = field(default_factory=LabelOpts)
+    voice_pauses: dict | None = None     # {"max_gap", "keep_gap"} from a directed voice: its beat pauses are meant to stay
     music_seed: int = 0
     framing: tuple[float, float, float] | None = None   # face-centred crop of the presenter (see media/segment.drift_crop)
     notices: list[dict] = field(default_factory=list)   # permanent spec-test label / required disclaimer (captions.notice_dialogues)
@@ -132,9 +133,14 @@ def script_text(shots: list[dict]) -> str:
     return " ".join(str(s["line"]).strip() for s in shots)
 
 
+def initial_adjust(inp: EditInputs) -> Adjust:
+    """First-attempt settings: the defaults, except that a directed voice's beat pauses are kept (its `voice_pauses`)."""
+    return Adjust(**{k: float(v) for k, v in (inp.voice_pauses or {}).items() if k in ("max_gap", "keep_gap")})
+
+
 def build_base(inp: EditInputs, work: str | Path, adj: Adjust | None = None, watch: Stopwatch | None = None) -> BaseVideo:
     """One attempt: transcribe, cut, caption, label, render hook and body segments, join, measure, gate."""
-    adj = adj or Adjust()
+    adj = adj or initial_adjust(inp)
     watch = watch or Stopwatch()
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
@@ -373,7 +379,8 @@ def compose(ctx, payload):
         inp = EditInputs(presenter, voice, shots, broll=broll_items, music=music_cfg,
                          vocab=vocab_hint(kit.get("product_name") or "", extra.get("caption_hint")),
                          label=LabelOpts(required, safe.label_position(payload.get("platform"), cfg.get("label_position"))), music_seed=script["id"],
-                         framing=framing_for(payload.get("face")), notices=notices)
+                         framing=framing_for(payload.get("face")), notices=notices,
+                         voice_pauses=payload.get("voice_pauses"))
         base = edit_video(inp, root / "work")
         ctx.log("B-roll picker", f"{len(base.broll)} product shots placed" if base.broll else "no product media in the brand kit, skipped")
         ctx.log("Music matcher", "music on: " + base.music.get("title", "") if base.music.get("music") == "on" else "music off")

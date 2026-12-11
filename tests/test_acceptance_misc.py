@@ -83,5 +83,5 @@ def test_committed_demo_hooks_pass_the_claims_gate():
 def test_models_doc_lists_every_model_in_use():
     doc = (ROOT / "docs/MODELS.md").read_text().lower()
     for name in ("gemini", "whisper.cpp", "ggml-base", "piper", "lessac", "kokoro", "musetalk", "latentsync",
-                 "stable diffusion xl", "licen"):
+                 "stable diffusion xl", "licen", "chatterbox", "qwen3-tts", "perth"):
         assert name in doc, name

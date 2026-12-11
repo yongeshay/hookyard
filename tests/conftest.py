@@ -10,10 +10,16 @@ from hookyard_engine.config import load_settings
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "render: needs ffmpeg and whisper.cpp; runs only in m4-render.yml (HOOKYARD_RENDER_TESTS=1)")
+    config.addinivalue_line("markers", "slow: real speech synthesis (model weights, minutes of CPU); never in ci.yml (HOOKYARD_SLOW_TESTS=1)")
 
 
 def pytest_collection_modifyitems(config, items):
     """Render tests are slow and need tools: skipped everywhere except the m4-render workflow."""
+    if os.environ.get("HOOKYARD_SLOW_TESTS") != "1":
+        skip_slow = pytest.mark.skip(reason="slow synthesis test: set HOOKYARD_SLOW_TESTS=1 and install the model packages")
+        for item in items:
+            if "slow" in item.keywords:
+                item.add_marker(skip_slow)
     if os.environ.get("HOOKYARD_RENDER_TESTS") == "1":
         return
     skip = pytest.mark.skip(reason="render test: set HOOKYARD_RENDER_TESTS=1 (runs in m4-render.yml)")

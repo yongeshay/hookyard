@@ -1,0 +1,275 @@
+name: voice-ab
+
+# The voice A/B set for the owner (docs/MODELS.md "Voice", docs/PROGRESS.md "Voice, expressive route"). Free CPU runners, no
+# secrets, no Modal, no database: reads the exact script of the first test video with today's Kokoro settings (arm 1) and with
+# the read director on Kokoro (2), Chatterbox (3, 4), Qwen3-TTS (5, 6) and Chatterbox-Turbo (7, 8), then levels, encodes,
+# measures and publishes. Three jobs: `cb` (Kokoro, Chatterbox, Turbo), `qw` (Qwen3-TTS, its own transformers pin and its own
+# disk), `finish` (loudness, MP3, measures, publish; merges with arms published by an earlier run).
+# Trigger: push a change to ci/triggers/voice-ab on branch voice-expressive (arms=..., publish=yes|no).
+# Results: real/voice-ab/*.mp3 + README.txt on `samples`; status/voice-ab.json (and voice-ab-log.json) on `ci-status`.
+on:
+  push:
+    branches: [voice-expressive]
+    paths: ["ci/triggers/voice-ab"]
+  workflow_dispatch:
+    inputs:
+      arms:
+        default: "1,2,3,4,5,6,7,8"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: voice-ab
+  cancel-in-progress: false
+
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+  HK_TOOLS: /home/runner/hk-tools
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  TQDM_DISABLE: "1"
+  PYTHONUNBUFFERED: "1"
+  HOOKYARD_SANDBOX: "1"
+  HOOKYARD_COST_CAP_USD: "0"
+
+jobs:
+  cb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      ran: ${{ steps.p.outputs.cb }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Parameters
+        id: p
+        run: python3 ci/voice_ab_params.py "${{ inputs.arms }}"
+      - name: Free disk (the runner has about 14 GB; weights and packages need more)
+        if: steps.p.outputs.cb != ''
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - uses: actions/setup-python@v5
+        if: steps.p.outputs.cb != ''
+        with:
+          python-version: "3.11"
+      - name: Machine
+        if: steps.p.outputs.cb != ''
+        run: nproc; free -g; lscpu | grep -E "Model name" || true
+      - name: System packages
+        if: steps.p.outputs.cb != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+      - name: Restore whisper.cpp build and model
+        if: steps.p.outputs.cb != ''
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp and fetch the model (cold cache only)
+        if: steps.p.outputs.cb != '' && steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Restore Kokoro, Chatterbox and Chatterbox-Turbo weights
+        if: steps.p.outputs.cb != ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hk-hf-voice-kokoro-chatterbox-v1
+      - name: Python packages (torch 2.6 CPU, Kokoro, Chatterbox)
+        if: steps.p.outputs.cb != ''
+        run: |
+          pip install --quiet uv
+          uv venv -q --python "$(which python)" /home/runner/venv-cb
+          uv pip install -q -p /home/runner/venv-cb/bin/python torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install -q -p /home/runner/venv-cb/bin/python "setuptools<81" soundfile "numpy<2" "psycopg[binary]>=3.1" praat-parselmouth \
+            kokoro==0.9.4 chatterbox-tts==0.1.7 \
+            "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+          /home/runner/venv-cb/bin/python -c "import torch,transformers,kokoro,chatterbox;print(torch.__version__,transformers.__version__)"
+          mkdir -p raw logs
+          uv pip freeze -p /home/runner/venv-cb/bin/python > logs/freeze-cb.txt
+          df -h / | tail -1
+      - name: Arms (Kokoro 1 2, Chatterbox 3 4, Chatterbox-Turbo 7 8; the ones asked for)
+        if: steps.p.outputs.cb != ''
+        timeout-minutes: 70
+        env:
+          HOOKYARD_WHISPER_CLI: /home/runner/hk-tools/whisper.cpp/build/bin/whisper-cli
+          HOOKYARD_WHISPER_MODEL: /home/runner/hk-tools/whisper.cpp/models/ggml-base.bin
+        run: |
+          set +e
+          for group in "1,2" "3,4" "7,8"; do
+            arms=$(python3 - "$group" "${{ steps.p.outputs.cb }}" <<'PY'
+          import sys
+          want = set(sys.argv[2].split(","))
+          print(",".join(a for a in sys.argv[1].split(",") if a in want))
+          PY
+            )
+            [ -n "$arms" ] && /home/runner/venv-cb/bin/python ci/voice_ab.py synth --arms "$arms" --out raw 2>&1 | tee -a logs/synth-cb.log
+          done
+          ls raw
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.p.outputs.cb != ''
+        with:
+          name: raw-cb
+          path: |
+            raw
+            logs
+          retention-days: 3
+
+  qw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      ran: ${{ steps.p.outputs.qwen }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Parameters
+        id: p
+        run: python3 ci/voice_ab_params.py "${{ inputs.arms }}"
+      - uses: actions/setup-python@v5
+        if: steps.p.outputs.qwen != ''
+        with:
+          python-version: "3.11"
+      - name: System packages
+        if: steps.p.outputs.qwen != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          # the 0.6B checkpoint peaks near 6 GB while loading (fp32): give the 7 GB runner a swap file as a safety net
+          sudo fallocate -l 4G /mnt/hk-swap && sudo chmod 600 /mnt/hk-swap && sudo mkswap /mnt/hk-swap > /dev/null && sudo swapon /mnt/hk-swap
+          free -m | head -3; df -h / /mnt | tail -2
+      - name: Restore whisper.cpp build and model
+        if: steps.p.outputs.qwen != ''
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp and fetch the model (cold cache only)
+        if: steps.p.outputs.qwen != '' && steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Restore Qwen3-TTS weights
+        if: steps.p.outputs.qwen != ''
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hk-hf-voice-qwen3tts-v1
+      - name: Python packages (torch 2.6 CPU, qwen-tts)
+        if: steps.p.outputs.qwen != ''
+        run: |
+          pip install --quiet uv
+          uv venv -q --python "$(which python)" /home/runner/venv-qw
+          uv pip install -q -p /home/runner/venv-qw/bin/python torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install -q -p /home/runner/venv-qw/bin/python soundfile "numpy<2" "psycopg[binary]>=3.1" praat-parselmouth qwen-tts
+          mkdir -p raw logs
+          uv pip freeze -p /home/runner/venv-qw/bin/python > logs/freeze-qw.txt
+      - name: Arms 5 and 6 (Qwen3-TTS)
+        if: steps.p.outputs.qwen != ''
+        timeout-minutes: 40
+        env:
+          HOOKYARD_WHISPER_CLI: /home/runner/hk-tools/whisper.cpp/build/bin/whisper-cli
+          HOOKYARD_WHISPER_MODEL: /home/runner/hk-tools/whisper.cpp/models/ggml-base.bin
+        run: /home/runner/venv-qw/bin/python ci/voice_ab.py synth --arms "${{ steps.p.outputs.qwen }}" --out raw 2>&1 | tee logs/synth-qw.log
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.p.outputs.qwen != ''
+        with:
+          name: raw-qw
+          path: |
+            raw
+            logs
+          retention-days: 3
+
+  finish:
+    needs: [cb, qw]
+    if: always() && (needs.cb.result == 'success' || needs.qw.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Parameters
+        id: p
+        run: python3 ci/voice_ab_params.py "${{ inputs.arms }}"
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Restore whisper.cpp build and model
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp and fetch the model (cold cache only)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Python packages (numpy, Praat, no torch)
+        run: pip install --quiet "numpy<2" soundfile "psycopg[binary]>=3.1" praat-parselmouth
+      - uses: actions/download-artifact@v4
+        continue-on-error: true            # a finish-only run (arms=none) has no raw artifacts of its own
+        with:
+          pattern: raw-*
+          path: parts
+      - name: Raw reads of an earlier run (raw_run=<run id> in the trigger file; artifacts are kept 3 days)
+        if: steps.p.outputs.raw_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: raw-*
+          path: parts
+          run-id: ${{ steps.p.outputs.raw_run }}
+          github-token: ${{ github.token }}
+      - name: Level, encode, measure
+        env:
+          HOOKYARD_WHISPER_CLI: /home/runner/hk-tools/whisper.cpp/build/bin/whisper-cli
+          HOOKYARD_WHISPER_MODEL: /home/runner/hk-tools/whisper.cpp/models/ggml-base.bin
+        run: |
+          mkdir -p raw ab logs
+          for d in parts/*/; do cp -r "$d"raw/. raw/ 2>/dev/null || true; cp -r "$d"logs/. logs/ 2>/dev/null || true; done
+          ls raw
+          # arms published by an earlier run stay (their numbers are merged, their MP3s are not touched)
+          git fetch -q --depth 1 origin "+refs/heads/ci-status:refs/remotes/origin/ci-status" || true
+          git show origin/ci-status:status/voice-ab.json > prev.json 2>/dev/null || echo '{}' > prev.json
+          python ci/voice_ab.py finish --raw raw --out ab --status ab/voice-ab.json --merge prev.json --holdback "${{ steps.p.outputs.holdback }}" 2>&1 | tee logs/finish.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ab-set
+          path: ab
+          retention-days: 7
+      - name: Publish the numbers to ci-status, then the MP3s and README to samples (real/voice-ab)
+        if: steps.p.outputs.publish == 'yes'
+        run: |
+          python3 - <<'PY'
+          import json
+          s = json.load(open("ab/voice-ab.json"))
+          s["github"] = {"sha": "${{ github.sha }}", "run_id": "${{ github.run_id }}", "ref": "${{ github.ref_name }}"}
+          json.dump(s, open("ab/voice-ab.json", "w"), indent=1)
+          PY
+          ci/push_status.sh status/voice-ab.json ab/voice-ab.json
+          # MP3s published by an earlier run stay (the folder is rewritten as a whole so a held-back file can leave it)
+          git fetch -q --depth 1 origin "+refs/heads/samples:refs/remotes/origin/samples" || true
+          for f in $(git ls-tree -r --name-only origin/samples real/voice-ab 2>/dev/null | grep '\.mp3$'); do
+            b=$(basename "$f"); [ -f "ab/$b" ] || git show "origin/samples:$f" > "ab/$b"
+          done
+          for h in $(echo "${{ steps.p.outputs.holdback }}" | tr ',' ' '); do rm -f ab/"$h"-*.mp3; done
+          ls -la ab
+          ci/push_samples.sh --replace real/voice-ab ab/*.mp3 ab/README.txt
+      - name: Logs to ci-status
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          os.makedirs("logs", exist_ok=True)
+          out = {f: open(f, errors="replace").read()[-5000:] for f in sorted(glob.glob("logs/*.log"))}
+          out["freeze"] = {f: open(f).read() for f in sorted(glob.glob("logs/freeze-*.txt"))}
+          json.dump(out, open("logs/summary.json", "w"))
+          PY
+          ci/push_status.sh status/voice-ab-log.json logs/summary.json

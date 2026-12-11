@@ -17,6 +17,123 @@ Source of truth for the plan is `docs/PLAN.md`. Update this file at the end of e
 | M7 | Approve + Tour | Built on branch `m7-tour-connect` (not merged): Tour mode (11 beats, 46.4 s, live data, 9:16 record layout), finished phone Approve screen (optimistic, installable), real video players, Connect page (placeholder route) and token helper, status strip; migration `007_platform_accounts.sql` (see "M7 notes") | Pending (lead) |
 | M8 | Full week rehearsal | Integration built on branch `m8-integration` (M3 merged, real stages wired, `m8-rehearsal` and `engine-tick` workflows). **Real rehearsal ran on the live database, smaller than planned**: 1 base video (20.9 s, real Kokoro voice, real MuseTalk presenter filmed on Modal CPU, all ten gates passed) and **1** real variant (planned 3: one hook clip was never filmed because the Modal credit for the billing cycle ran out, and two of the hooks turned out to be the same sentence), so 2 finished videos; post batch pending for the owner. The full chain including the simulated 48 h test, winner and budget proposal ran in the dev rehearsal. Not a "whole simulated week": see "M8 notes" | Pending (lead) |
 
+## Voice, expressive route (branch `voice-expressive`, 2026-12-11)
+
+The owner called the first real video's voice (Kokoro `bf_emma`, one take) monotone. Fix at $0, CPU only, no secrets.
+
+**What was built**
+- `engine/hookyard_engine/direction.py`, the **read director** (pure Python, 18 unit tests in `tests/test_direction.py`): sentences as
+  synthesis units; 170 ms gaps inside a beat, 560 ms between beats (640 after the hook, 680 before the call to action);
+  spoken forms (contractions, numbers, hyphen runs, "lumavale.example" -> "Loo-ma-vale dot example", the brand kit's `pronunciations`); per-beat energy
+  and pace (hook 0.85 and 1.06x, call to action 0.5 and 0.92x); the hook's key word picked by a content-word heuristic or named by the caller.
+- `plugins/voice/_directed.py`: per-sentence synthesis with a deterministic seed per sentence (and a re-draw when a sentence comes out
+  implausibly short or long), edge trimming, gentle RMS levelling, 10 ms fades, pause assembly with equal-power crossfade for tiny
+  gaps, pauses fitted to the 23 to 29 s read window without re-synthesis, and word timings from the existing whisper.cpp alignment
+  (`media/whisper.py` + `media/align.py`; sentence spans when whisper.cpp is absent). No pitch shifting. A model that cannot be
+  sped up (Qwen3-TTS) may be time-stretched by at most 10 % when the read still overruns.
+- Plug-ins beside `kokoro`: `kokoro_directed` (livelier voices first, `af_bella` default), `chatterbox`, `chatterbox_turbo`, `qwen3tts`,
+  and `stub_directed` for tests. `HOOKYARD_VOICE=...` chooses; the default is unchanged (`kokoro` stays as it was, byte for byte).
+  `HOOKYARD_VOICE_STYLE=neutral|expressive`, `HOOKYARD_VOICE_SEED`.
+- `voice.synthesize` uses the director for any `directed` plug-in (also for the alternative hook reads) and forwards `voice_pauses`; the
+  edit stage then keeps the beat pauses (silences up to 0.85 s are no longer squeezed to 0.2 s on the first attempt; the single retry
+  falls back to today's settings).
+- `ci/voice_ab.py` + `.github/workflows/voice-ab.yml` (trigger: `ci/triggers/voice-ab` on this branch): the A/B set and its measures
+  (`ci/voice_metrics.py`: Praat pitch via parselmouth, frame energy, pauses, whisper.cpp word error rate). Brand kits carry `"pronunciations"` (the sample kit `brands/sample-spec-test.json`: `{"Lumavale": "Loo-ma-vale"}`).
+- `ci.yml` installs numpy and runs `pytest -m "not slow"`; `tests/test_voice_slow.py` (real synthesis, one short line per plug-in) is
+  marked `slow` and skipped unless `HOOKYARD_SLOW_TESTS=1`.
+
+**Measures** (round-one script of 72 words (since retired and replaced by a neutral script for the sample brand, so its words are not quoted here); on the MP3s that were published, all levelled to -16 LUFS; runner: AMD EPYC 9V74, 2 cores,
+`status/voice-ab.json` on `ci-status`, run 48821036520). "Pitch spread" is the standard deviation of Praat F0 in semitones around the file's median,
+"range" its 5th to 95th percentile. Word error rate is whisper.cpp base against the script: strict, then adjusted (brand name and address spellings,
+UK/US spelling, "any time"/"anytime" counted equal). Synthesis seconds are wall time on the runner including model loading and word timing.
+
+| File | Secs | Words/min (overall / speaking) | Median F0 Hz | Pitch spread (st) | Range 5-95% (st) | Loudness spread dB (sd / p10-p90) | Pauses of 0.15 s or more | Word error (strict / adjusted) | Synthesis s |
+|---|---|---|---|---|---|---|---|---|---|
+| 1-original-kokoro | 25.0 | 173 / 204 | 181 | 2.24 | 7.0 | 7.7 / 18.9 | 8 (7 over 0.4 s; mean 0.43, max 0.54) | 0.013 / 0.000 | 42 |
+| 2-kokoro-directed | 27.8 | 156 / 188 | 195 | 3.93 | 8.8 | 8.5 / 21.7 | 12 (4 over 0.4 s; mean 0.40, max 0.74) | 0.026 / 0.000 | 41 |
+| 3-chatterbox-neutral | 25.4 | 170 / 199 | 127 | 5.41 | 16.8 | 8.1 / 20.6 | 8 (4 over 0.4 s; mean 0.45, max 0.74) | 0.026 / 0.000 | 501 |
+| 4-chatterbox-expressive | 23.9 | 181 / 213 | 151 | 5.39 | 16.5 | 8.0 / 20.2 | 8 (4 over 0.4 s; mean 0.45, max 0.74) | 0.053 / 0.000 | 462 |
+| 5-qwen3tts-neutral | 29.6 | 146 / 154 | 255 | 4.26 | 14.4 | 7.8 / 19.7 | 5 (1 over 0.4 s; mean 0.33, max 0.42) | 0.053 / 0.000 | 358 |
+| 6-qwen3tts-expressive | 29.0 | 149 / 158 | 252 | 4.06 | 13.7 | 7.8 / 19.6 | 4 (2 over 0.4 s; mean 0.40, max 0.44) | 0.066 / 0.039 | 402 |
+| 7-chatterbox-turbo-neutral | 27.2 | 159 / 183 | 224 | 3.06 | 9.1 | 8.5 / 22.0 | 8 (4 over 0.4 s; mean 0.45, max 0.75) | 0.066 / 0.039 | 217 |
+| 8-chatterbox-turbo-expressive | 26.8 | 161 / 186 | 220 | 2.75 | 8.5 | 8.4 / 21.4 | 8 (4 over 0.4 s; mean 0.45, max 0.74) | 0.026 / 0.013 | 182 |
+
+**Reading the table, honestly.** F0 variation is only a rough proxy for "not monotone": it can flag a flat voice, not decide which voice is
+better to hear. By that proxy: directing Kokoro raised the pitch spread from 2.24 to 3.93 st (+75 %) with the same model and a livelier
+voice (the effect of the voice and of the director are not separated here); Chatterbox 500M reaches 5.4 st but its voice is a man's; Turbo's
+woman's voice sits at 2.8 to 3.1 st, between the two Kokoro reads; Qwen3-TTS (woman's voice, median 253 Hz, very high) at 4.1 to 4.3 st but
+slow (146 to 149 words a minute) and its pauses had to be squeezed to 60 % to fit the gate. Word errors are small everywhere; real
+differences are one or two words in a few files (a dropped or swapped word); the brand name was written the same way in every file, including file 1 with no pronunciation help. The exaggeration knob of Chatterbox did not widen the pitch spread (5.41 vs 5.39
+st); it raised the median pitch (127 to 151 Hz), sped the read up (25.4 to 23.9 s) and made the expressive read say "anytime" as two words: so "expressive" is a
+different delivery, not a measurably wider one. Nobody listened to these files while writing this; the judgement is the owner's.
+
+**Runner cost.** Files 3 and 4 (Chatterbox 500M, 25 s of speech each) took 501 s and 462 s, Turbo 217 s and 182 s (27 s), Qwen3-TTS 358 s and 403 s
+(29 s), Kokoro 41 s each: all within the 20-minute allowance for one read. Runner-minutes used by this task (ceil per job, from the run list, CI
+included): 102 before this section was committed. Two things went wrong on the way and cost minutes: the first full run died on a 14 GB disk
+while installing Qwen into a third virtualenv (22 min lost, with the Chatterbox reads), and the publish step stopped at the samples branch's 40 MB
+limit (the branch holds 39.1 MB of other media): file 8 (`8-chatterbox-turbo-expressive.mp3`, the weakest read) was therefore held back, with its numbers
+published. The workflow is now three jobs (Kokoro, Chatterbox and Turbo / Qwen3-TTS / finish) with artifacts and merged results.
+
+**Still open**
+- Nobody has listened. File names, README and numbers are in `real/voice-ab/` (`samples`) and `status/voice-ab.json` (`ci-status`).
+- Chatterbox (500M)'s only stock voice is a man's; the woman presenter h01 needs `chatterbox_turbo`, `kokoro_directed` or `qwen3tts`.
+  Cloning is out of scope, so no woman's voice for the 500M model.
+- Hook emphasis is only a stress mark on Kokoro (a small effect) and is not possible on the other models; word-level emphasis would need a model with markup.
+- The weights caches (about 9 GB in total) exceed what is left of the repository's 10 GB cache limit next to the MuseTalk weights.
+- The `kokoro_directed`, `chatterbox*` and `qwen3tts` plug-ins have not run inside `make-video` (only through `ci/voice_ab.py`); the
+  voice department's directed path is covered by `tests/test_direction.py` with the tone-generating `stub_directed`.
+
+## Voice, round two (branch `voice-natural`, from `voice-expressive` at 8a9bdbf, 2026-12-11)
+
+The owner listened to round one: "It has a silly accent. It sounds robotic." Goal: the best voice possible for free (a few cents a video at most).
+Nobody on the team can hear audio, so nothing below says how a clip sounds; the numbers are proxies and the owner's ear decides.
+
+**Infrastructure.** Round two was first prepared while GitHub Actions was unavailable (a billing refusal on the earlier private repository); arms C, D, E were then synthesised on a build workspace (2 CPU cores) and Gemini arms A and B did not exist. Since the project moved to a public repository (free Actions minutes) the A/B runs on the public runners: see "Round three" below for what ran there. The round-two table below was measured on that workspace with the old round-two script; the files were never published.
+
+**Built**
+- `plugins/voice/gemini_tts.py` (`HOOKYARD_VOICE=gemini_tts`): ONE request for the whole script (the director's spoken text, beats as paragraphs, style note
+  "warm, upbeat American woman in her late twenties talking to camera, conversational, about 165 words a minute, not an announcer"), disk cache by
+  (voice, style, text), every attempt logged and counted, caps (3 per read, 8 per day), 429 with a long retry delay goes to the next model at once, 503 and short 429 are
+  retried twice with backoff, model order `gemini-3.8-flash-tts`, `gemini-3.1-flash-tts-preview`, `gemini-3.8-flash-lite-tts`, both request shapes in Google's docs (`interactions` for the 3.8
+  models, `generateContent` with `responseModalities: ["AUDIO"]` for older ones; one switch on HTTP 400/404), fallback to local Kokoro (natural, af_heart) recorded in `meta["fallback"]`.
+  After the model: silences over 0.6 s are cut back (taken from the middle of the silence, 8 ms fades), pauses fitted to the edit stage's read window, at most 8 % pitch-preserving tempo, word
+  timings by whisper.cpp, edit-stage loudnorm as for every voice. **Untested against the real API**: the request and response shapes come from Google's docs (a stored copy dated 2026-11-02), unit tests stub the call (`tests/test_gemini_tts.py`, 10 tests).
+- `plugins/voice/chatterbox_female.py` (`chatterbox_female`, styles `calm`, `lively`): Chatterbox 500M conditioned on about 9 s of **Kokoro af_heart** that we synthesise ourselves (no real person's voice).
+- `kokoro_directed` style `natural`: `af_heart` (VOICES.md overall grade A, the top grade), even speed 0.92, no stress mark, sentences of a beat read as ONE text (`DirectedVoice.group_by_beat`) so Kokoro carries its own rhythm and only the beat pauses are ours.
+- `ci/voice_ab2.py`, `ci/voice_ab2_params.py`, `ci/gemini_tts_probe.py`, `.github/workflows/voice-ab2.yml`, `ci/triggers/voice-ab2`.
+- Measures: round one's plus **join discontinuity** (`voice_metrics.join_stats`: at every pause of 0.15 s or more, the jump in median pitch and in mean speech level between up to 0.5 s of speech before and after; unit-tested) and an optional **MOS proxy** (`mos_proxy`, UTMOS22 through `tarepan/SpeechMOS`; **not run**: it downloads and runs third-party code from GitHub, which the build workspace refused, and CI was down; its licence was not verified here).
+
+**Measures (A-E; MP3s, same loudness -16 LUFS; synthesised on the build workspace, not a runner; `status/voice-ab2.json` on `ci-status`)**
+
+| file | secs | words/min (overall / while speaking) | median pitch Hz | pitch spread st | pauses over 0.4 s | join jump: pitch st median (max) | join jump: level dB median (max) | word error (strict / adjusted) | synthesis s | cost |
+|---|---|---|---|---|---|---|---|---|---|---|
+| A-gemini-sulafat | not produced | | | | | | | | | $0 free tier; about $0.006 paid |
+| B-gemini-aoede | not produced | | | | | | | | | same |
+| C-chatterbox-female-calm | 29.0 | 149 / 177 | 203 | 3.99 | 7 | 6.8 (12.5) | 7.1 (12.6) | 0.026 / 0.0 | 279 | $0 |
+| D-chatterbox-female-lively | 28.3 | 153 / 179 | 213 | 3.79 | 4 | 5.5 (9.3) | 6.8 (9.9) | 0.026 / 0.0 | 247 | $0 |
+| E-kokoro-american | 29.0 | 149 / 177 | 197 | 3.49 | 8 | 3.3 (12.1) | 7.2 (9.3) | 0.026 / 0.0 | 197 | $0 |
+
+For comparison, round one (`status/voice-ab.json`): original Kokoro bf_emma spread 2.24 st; Kokoro directed af_bella 3.93 st; Chatterbox 500M stock (a man) 5.4 st; Turbo 2.8 to 3.1 st.
+
+**Reading it, honestly.** Chatterbox on the synthetic reference does give a woman's pitch (203 to 213 Hz, against 127 to 151 for its stock man) and keeps about 4 st of spread, so the reference route works
+mechanically; whether it stays "the same woman" in every beat and loses the robotic quality is for ears. The join check says the two Chatterbox reads change pitch more across pauses than the Kokoro natural read (median 5.5 to 6.8 st against 3.3 st): a
+sentence-to-sentence reset is normal speech, so this only ranks files against each other; it does not say which joins are audible. The level jumps are alike (about 7 dB median): that is mostly the natural fall at a sentence end against
+the start of the next, not a stitched seam. The pace target (160 to 170 words a minute) is not reached: while speaking all three read at 177 to 179 words a minute at Kokoro speed 0.92 or Chatterbox's own pace, and with the beat pauses the overall rate is 149 to 153; slowing
+further would push the read past the 29 s window. Word errors are one word ("anytime" heard as two) in every file. Join and level numbers are rough proxies for "robotic"; nobody has listened.
+
+**Gemini facts (docs/MODELS.md has the sources and caveats)**: models `gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts`, `gemini-3.1-flash-tts-preview`, `gemini-2.5-pro-preview-tts` (30 prebuilt voices, women among them: Sulafat warm, Aoede breezy, Achird friendly, Leda youthful, Zephyr bright, Kore firm). Free tier reported (user post on Google's forum) at 3 requests a minute and **10 requests a day** for 3.8 Flash TTS since 2026-11-03; not confirmed by Google's pages. Terms: free-tier content may be used by Google to improve products
+and may be read by reviewers; Google claims no ownership of outputs; no SynthID or other watermark is mentioned anywhere we could read (unknown, not verified); the 3.1 and 2.5 models are preview. Paid: $0.50 per 1M input and $9.00 per 1M audio output tokens (third-party price table; Google's own pricing page could not be opened here); a 25 s clip is about 625 output tokens: **about $0.006 a clip (0.6 cent)**.
+
+**Other models (about 20 minutes of search, nothing adopted).** No new CPU model with a commercial licence turned up that is clearly better than Kokoro, Chatterbox and Qwen3-TTS: a 2026 guide lists Kokoro, Chatterbox, CosyVoice 2 (Apache-2.0), Dia, Sesame CSM, and Orpheus (Llama licence, attribution). CosyVoice 2 is the one not tried (Apache-2.0, a reference-prompt model, probably slower than Chatterbox on CPU); KittenTTS and Pocket TTS are smaller and flatter.
+
+**Not done / unsure**
+- Gemini arms A and B, the real Gemini request counts, the real daily limit, the real audio token count, SynthID: all need one workflow run with the key. CI on this branch has not run (billing); tests pass locally (all of `pytest -m "not slow"`).
+- `samples` is at 39.65 MB of its 40 MB limit; round one's `real/voice-ab/` is untouched (never deleted). Until space is freed by the other clean-up, `real/voice-ab2/` cannot be published (the three MP3s need about 1.4 MB). The files and README are ready; see the report for where.
+- The MOS proxy was not run.
+- The Chatterbox reference is a Kokoro clip: the result may carry some of Kokoro's character.
+
+**Resume (when Actions works again).** Fix billing, then push `ci/triggers/voice-ab2` with `probe=yes` (lists the speech models, no generation), read `status/voice-ab2-probe.json`, then `gemini=A,B`, `max_requests=3`, `finish=yes`, `publish=yes` (workflow budget about 12 runner-minutes for Gemini and finish; the CPU arms need another 25 only if their MP3s are wanted from a runner). Budget rule: at most 6 Gemini requests in total; this task used 0.
+
 ## Free CPU presenter route and the first real video (branch `real-video-cpu`, 2026-12-11)
 
 No Modal anywhere: the Modal account is out of free credit for the cycle and has no card. Presenter footage is filmed on
