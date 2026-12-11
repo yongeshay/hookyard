@@ -80,7 +80,7 @@ jobs:
           assert mode != "remake" or os.path.exists(f"ci/remakes/{remake}.json"), "no remake file in ci/remakes"
           presenter = kv.get("presenter", "motion"); assert presenter in ("motion", "musetalk")
           avatar = {"motion": "local_motion", "musetalk": "local_musetalk"}[presenter]
-          s_per_s = {"local_motion": "110", "local_musetalk": "85"}[avatar]
+          s_per_s = {"local_motion": "70", "local_musetalk": "85"}[avatar]   # measured on 4-vCPU public runners: 44-54 and 36
           s_per_s = kv.get("s_per_s", s_per_s); assert re.match(r"^[0-9]{1,4}$", s_per_s)
           nonce = re.sub(r"[^A-Za-z0-9_.-]", "", kv.get("nonce", "1"))[:40] or "1"
           shards = str(max(1, min(8, int(kv.get("shards", "6")))))

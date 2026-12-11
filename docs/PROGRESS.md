@@ -17,6 +17,73 @@ Source of truth for the plan is `docs/PLAN.md`. Update this file at the end of e
 | M7 | Approve + Tour | Built on branch `m7-tour-connect` (not merged): Tour mode (11 beats, 46.4 s, live data, 9:16 record layout), finished phone Approve screen (optimistic, installable), real video players, Connect page (placeholder route) and token helper, status strip; migration `007_platform_accounts.sql` (see "M7 notes") | Pending (lead) |
 | M8 | Full week rehearsal | Integration built on branch `m8-integration` (M3 merged, real stages wired, `m8-rehearsal` and `engine-tick` workflows). **Real rehearsal ran on the live database, smaller than planned**: 1 base video (20.9 s, real Kokoro voice, real MuseTalk presenter filmed on Modal CPU, all ten gates passed) and **1** real variant (planned 3: one hook clip was never filmed because the Modal credit for the billing cycle ran out, and two of the hooks turned out to be the same sentence), so 2 finished videos; post batch pending for the owner. The full chain including the simulated 48 h test, winner and budget proposal ran in the dev rehearsal. Not a "whole simulated week": see "M8 notes" | Pending (lead) |
 
+## Presenter with head motion (branch `presenter-motion`, 2026-12-11)
+
+The owner's verdict on the first test video: "a photo with the mouth barely moving". MuseTalk only redraws the mouth of a
+still portrait. New free route `local_motion` (`gpu/motion_local.py`, `plugins/avatar/local_motion.py`): Ampixa
+talkinghead (Apache-2.0; distilled Ditto + LivePortrait, MediaPipe crop, no InsightFace) animates the whole head from the
+voice on a CPU. Licence review of every candidate: `docs/MODELS.md` "Head-motion presenter (CPU)".
+
+**What was built**
+- `local_motion` plug-in; `auto` now prefers it for the free route and falls back to `local_musetalk` when its package or
+  weights are missing (`HOOKYARD_AVATAR_FREE=musetalk|motion` forces one). Creators hands the whole voice track and the
+  chunk boundaries to the plug-in (`set_timeline`), so every body chunk is a piece of ONE motion timeline computed from the
+  whole voice with a fixed seed: parallel film jobs join without a jump in pose, expression or blink state (bake-off seam:
+  frame change at the cut 1.8x the clip's median frame change, inside a word ending, no visible jump in the frames).
+- `make-video.yml`: `presenter=motion|musetalk` (default motion; the film jobs install talkinghead and download its
+  ~170 MB of weights from Hugging Face at a pinned revision in the job, no Actions cache), and `mode=remake` +
+  `remake=<ci/remakes/name>`: re-films an approved script with the same voice WITHOUT the database or the LLM (script
+  re-checked by the deterministic claims gate, voice re-read by Kokoro and its length checked when the original is known,
+  the real edit stage and all gates), result added next to the earlier files on `samples` (merge, nothing deleted).
+- `presenter-ab.yml` + `ci/presenter_ab.py`: bake-off of the engines on the same portrait and voice; `ci/presenter_metrics.py`:
+  proxy measures (head pose sd from MediaPipe Face Landmarker, blinks, mouth opening and its correlation with loudness,
+  landmark-shape drift, flicker, mouth sharpness, compute per footage second). `ci/push_samples.sh` can remove old folders
+  (`SAMPLES_REMOVE`). Brand kit folder configurable (`HOOKYARD_BRANDS_DIR`), remake folder too (`HOOKYARD_REMAKES_DIR`).
+
+**Bake-off** (run 48883938945, public runner: 4 vCPU AMD EPYC 9V45; portrait h01; 8.24 s of Kokoro `bf_emma`;
+`status/presenter-ab.json` on `ci-status`, clips in `real/presenter-ab/` on `samples`). All numbers are proxies.
+
+| | MuseTalk on still (current) | talkinghead realtime (chosen) | talkinghead full |
+|---|---|---|---|
+| head yaw / pitch / roll sd (deg) | 0.09 / 0.19 / 0.35 | 1.56 / 1.73 / 1.13 | 1.46 / 1.56 / 1.18 |
+| blinks in 8.2 s | 0 | 0 (4 in a 23 s video) | 1 |
+| mouth opening range (gap / eye distance) | 0.067 | 0.165 | 0.175 |
+| mouth vs loudness r (chance) | 0.18 (0.07) | 0.35 (0.06) | 0.32 (0.07) |
+| landmark-shape drift p95 (% eye distance) | 0.7 | 2.4 | 2.3 |
+| face second-difference (shimmer) | 1.2 | 4.0 | 4.3 |
+| mouth sharpness vs the photo | 0.34 | 0.41 | 0.71 |
+| compute s per footage s (4 vCPU) | 35.6 | 54.3 | 99.4 |
+
+Drift and shimmer rise mostly because the head moves at all (they are near 0 for a still). Looked at frame by frame:
+no melting background (shoulders and wall are the untouched photo), no cropped head, eyes stay aligned; the realtime
+renderer is visibly softer around teeth and hairline than the full one (sharpness 0.41 vs 0.71 of the photo), teeth are
+a soft white band rather than separate teeth, and a faint vertical light/shadow line on the forehead from the portrait
+itself shifts a little with head turns. MuseTalk's mouth is soft and small, the head never moves; only the frame sways.
+
+**Choice: realtime renderer** (about half the compute of full; full stays one setting away,
+`HOOKYARD_MOTION_RENDERER=full`, if the owner prefers the sharper mouth at about 1.8x the minutes).
+
+**Sample video, database-free remake through make-video** (run 48883938949; fictional sample brand; `real/sample-spec-test/
+video-sample-motion.mp4` on `samples`): 21.0 s finished, 1080x1920, every gate passed on the first attempt (WER 2.7%),
+spec-test label and disclaimer drawn; 23.8 s of footage in 2 film jobs, **43.7 compute-s per footage-s on 4 vCPU**,
+**26 runner-minutes for the video** (prepare 2 + film 10 + 11 + finish 3; base video only, no hook variants).
+On the 2-core build workspace the same renderer measured **66 compute-s per footage-s** (5 chunks of a 25.7 s voice,
+58 to 77 s/s per chunk; the workspace was shared with another job part of the time).
+
+**Capacity.** The public repository has no minute limit on standard runners. If the repository were private again
+(1,000 of the 2,000 free minutes a month for videos, 2-vCPU runners at about 1.5x the 4-vCPU minutes, about 40
+runner-minutes per base video): about 230 minutes a week, so **about 5 to 6 base videos a week**; on public 4-vCPU runners
+the same 1,000 minutes would give about 8 to 9 a week (26 minutes each; about 6 to 7 with two hook variants).
+`engine_weekly_capacity` was not updated (the remake path writes no database rows).
+
+**GitHub Actions minutes used (this task):** about 70 on the new public repo (bake-off 37, sample video 26, CI ~6). The
+first bake-off and CI runs on the old private repo were refused by billing (0 minutes).
+
+**Not done / weak.** Hook-variant clips were not filmed with the new route in a real run (the code path is the same as
+body chunks without a timeline). The Modal app (`gpu/app_musetalk.py`) is unchanged. No face restorer (the commercially
+usable ones were not found). Mouth interiors (teeth, tongue) are soft at 1080x1920; the face crop is rendered at 512 px
+and the portrait is 704x1248, so the whole picture is upscaled. Blinks start only after 2.4 to 4 s.
+
 ## Free CPU presenter route and the first real video (branch `real-video-cpu`, 2026-12-11)
 
 No Modal anywhere: the Modal account is out of free credit for the cycle and has no card. Presenter footage is filmed on

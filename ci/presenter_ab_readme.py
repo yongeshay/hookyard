@@ -46,9 +46,12 @@ def main(src: str, dst: str) -> int:
             ("CPU s per video second", ("compute_s_per_footage_s",)), ("file size (bytes)", ("file_bytes",))]
     for label, path in rows:
         lines.append(f"{label:26}" + "".join(f"{str(g(r['candidates'][c], *path)):>17}" for c in ORDER if c in r["candidates"]))
-    lines += ["", "How to read it: the current route barely moves the head (near-zero pose numbers) and never blinks;",
-              "the new route turns, nods and blinks like a person talking. 'mouth vs voice r' only says the mouth opens",
-              "when the voice is loud (0.3-0.6 is typical even for real video). Full numbers: status/presenter-ab.json on ci-status.",
+    lines += ["", "How to read it: the current route barely moves the head (near-zero pose numbers; what moves is the whole",
+              "frame's idle sway) and never blinks. The new route turns, nods and tilts the head and opens the mouth about",
+              "2.5x wider. Blinks come every 2.4 to 4 s after the first few seconds, so an 8 s clip shows 0 to 2 (a 23 s",
+              "video showed 4). 'mouth vs voice r' only says the mouth opens when the voice is loud (0.3-0.6 is typical even",
+              "for real video). 'face shimmer' and 'shape drift' rise mostly BECAUSE the head moves; they are not an",
+              "artefact score. Full numbers: status/presenter-ab.json on ci-status.",
               f"Runner minutes for this bake-off: {g(r, 'runner_minutes', 'total_billed')}."]
     open(dst, "w").write("\n".join(lines) + "\n")
     print("\n".join(lines))
