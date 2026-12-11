@@ -1,0 +1,31 @@
+{
+  "id": "h01",
+  "name": "Presenter H01 (Noor)",
+  "voice_group": "woman",
+  "voice": "af_heart",
+  "synthetic": true,
+  "real_person": false,
+  "adult": true,
+  "ai_generated_presenter": true,
+  "note": "A generated person who does not exist. Adult. The prompt names no real person, celebrity or style of a person. Made once on a CPU GitHub Actions runner; never regenerated per video.",
+  "model": "stabilityai/stable-diffusion-xl-base-1.0 (revision 462165984030d82259a11f4367a4eed129e94a7b) + madebyollin/sdxl-vae-fp16-fix",
+  "licence": "CreativeML OpenRAIL++-M (SDXL base 1.0); VAE fix: MIT",
+  "generation": {
+    "prompt": "photo of a woman in her early thirties with dark brown hair pulled back in a low bun, light olive skin, natural look with very little makeup, wearing a plain charcoal crew-neck top, head and shoulders portrait, centred, facing the camera straight on, looking into the lens, mouth closed, calm friendly neutral expression, plain light grey wall behind her, soft even daylight, sharp focus on the face, realistic skin texture, 50mm photo, vertical smartphone video still",
+    "negative": "child, teenager, minor, kid, young-looking, celebrity, famous person, text, watermark, logo, caption, cartoon, illustration, painting, 3d render, deformed face, distorted eyes, asymmetric eyes, extra fingers, hands, hand near face, open mouth, teeth, sunglasses, glasses, hat, earrings, profile view, looking away, tilted head, blurry, low quality, heavy makeup, nudity, cleavage",
+    "width": 704,
+    "height": 1248,
+    "steps": 12,
+    "guidance": 6.0,
+    "scheduler": "DPM++ 2M Karras",
+    "seed": 2101
+  },
+  "made": {
+    "where": "Hookyard build workspace CPU (2 vCPU Intel Xeon with AMX), not a GitHub Actions runner",
+    "why": "the Actions portrait job failed twice (runner disk full; then a bf16/fp32 norm-layer mismatch in layerwise casting, since fixed); the coordinator approved keeping this CPU-made portrait instead of spending another ~50 runner-minutes",
+    "compute": "bf16 on CPU (ci/make_portrait.py --compute bf16), 12 steps, seed 2101, about 4 minutes",
+    "date": "2026-12-11",
+    "gpu": false,
+    "modal": false
+  }
+}

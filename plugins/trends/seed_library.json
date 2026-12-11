@@ -1,0 +1,391 @@
+{
+ "label": "SEED LIBRARY, NOT LIVE: hand-written by the Hookyard builders from general knowledge of common short-video formats. It is not scraped, not ranked by popularity and carries no view counts. Use it as a starting vocabulary until a live source is connected.",
+ "version": 1,
+ "written": "2026-12-10",
+ "entries": [
+  {
+   "id": "fmt-tip-list",
+   "kind": "format",
+   "title": "Numbered tip list",
+   "structure": "Open with the number of tips, give each tip one short sentence on screen and aloud, end with the strongest one.",
+   "tags": [
+    "how-to",
+    "list"
+   ]
+  },
+  {
+   "id": "fmt-problem-fix",
+   "kind": "format",
+   "title": "Problem then fix",
+   "structure": "Show or state one specific annoyance in the first 3 seconds, then show the product or method that handles it.",
+   "tags": [
+    "problem"
+   ]
+  },
+  {
+   "id": "fmt-myth-fact",
+   "kind": "format",
+   "title": "Myth versus fact",
+   "structure": "State a common belief, flip a card or cut to 'actually', then give the fuller picture in two sentences.",
+   "tags": [
+    "myth"
+   ]
+  },
+  {
+   "id": "fmt-screen-walk",
+   "kind": "format",
+   "title": "Screen or hands walkthrough",
+   "structure": "Hands or screen only; follow one task from start to finish in under 20 seconds, voice-over names each step.",
+   "tags": [
+    "how-to",
+    "demo"
+   ]
+  },
+  {
+   "id": "fmt-pre-buy-check",
+   "kind": "format",
+   "title": "Before-you-buy checklist",
+   "structure": "Three or four things to check before buying anything in the category; the product appears as one way to meet the list.",
+   "tags": [
+    "comparison",
+    "price"
+   ]
+  },
+  {
+   "id": "fmt-routine",
+   "kind": "format",
+   "title": "Routine slot-in",
+   "structure": "Walk through a morning, study or evening routine and show where the product fits in one beat.",
+   "tags": [
+    "routine"
+   ]
+  },
+  {
+   "id": "fmt-first-look",
+   "kind": "format",
+   "title": "First look and unboxing",
+   "structure": "Presenter opens the product on camera and points out three features in the order they are noticed.",
+   "tags": [
+    "demo",
+    "curiosity"
+   ]
+  },
+  {
+   "id": "fmt-this-vs-that",
+   "kind": "format",
+   "title": "This versus that",
+   "structure": "Split the screen between two ways of doing the same job and compare them on one or two plain criteria, no competitor names.",
+   "tags": [
+    "comparison"
+   ]
+  },
+  {
+   "id": "fmt-faq-answer",
+   "kind": "format",
+   "title": "Common question answer",
+   "structure": "Put a frequently asked question on screen as text, then answer it directly in under 20 seconds.",
+   "tags": [
+    "curiosity",
+    "how-to"
+   ]
+  },
+  {
+   "id": "fmt-one-take-demo",
+   "kind": "format",
+   "title": "One-take demo",
+   "structure": "One continuous shot with no cuts that shows the product doing its job, with a single line of narration.",
+   "tags": [
+    "demo"
+   ]
+  },
+  {
+   "id": "fmt-pov-scene",
+   "kind": "format",
+   "title": "Point-of-view scene",
+   "structure": "A short scripted scene played by the presenter in a recognisable everyday situation, ending on the product as the way out.",
+   "tags": [
+    "problem",
+    "routine"
+   ]
+  },
+  {
+   "id": "fmt-making-of",
+   "kind": "format",
+   "title": "Behind the scenes",
+   "structure": "Show how the product is packed, tested or set up, narrated in third person by the presenter.",
+   "tags": [
+    "curiosity"
+   ]
+  },
+  {
+   "id": "fmt-timer-challenge",
+   "kind": "format",
+   "title": "Beat the timer",
+   "structure": "On-screen countdown; the presenter completes a small task before it runs out.",
+   "tags": [
+    "demo",
+    "how-to"
+   ]
+  },
+  {
+   "id": "fmt-green-screen",
+   "kind": "format",
+   "title": "Green-screen explainer",
+   "structure": "Presenter stands in front of a chart, page or image and explains it point by point.",
+   "tags": [
+    "myth",
+    "price"
+   ]
+  },
+  {
+   "id": "fmt-ranked-habits",
+   "kind": "format",
+   "title": "Ranked list",
+   "structure": "Rank four or five habits or options from least to most useful and save the product's use case for the top slot.",
+   "tags": [
+    "list",
+    "comparison"
+   ]
+  },
+  {
+   "id": "fmt-origin-story",
+   "kind": "format",
+   "title": "Product origin story",
+   "structure": "Third-person story of why the product was made, in three beats: the gap, the idea, the result on the desk.",
+   "tags": [
+    "curiosity"
+   ]
+  },
+  {
+   "id": "fmt-price-breakdown",
+   "kind": "format",
+   "title": "Price breakdown",
+   "structure": "Break the cost into plain parts, such as cost per use or cost per week, and say what is and is not included.",
+   "tags": [
+    "price"
+   ]
+  },
+  {
+   "id": "fmt-reaction-to-text",
+   "kind": "format",
+   "title": "Text-on-screen reaction",
+   "structure": "Present a surprising statement as on-screen text and react to it with a short explanation.",
+   "tags": [
+    "myth",
+    "curiosity"
+   ]
+  },
+  {
+   "id": "hook-stop-doing",
+   "kind": "hook",
+   "title": "Stop doing X",
+   "structure": "Stop [common habit]. Here is a quicker way to [outcome the audience wants].",
+   "tags": [
+    "problem",
+    "how-to"
+   ]
+  },
+  {
+   "id": "hook-nobody-tells",
+   "kind": "hook",
+   "title": "Nobody mentions",
+   "structure": "Nobody mentions this about [category] until after they have bought one.",
+   "tags": [
+    "curiosity"
+   ]
+  },
+  {
+   "id": "hook-mistake",
+   "kind": "hook",
+   "title": "The one mistake",
+   "structure": "The one mistake most people make with [task], and the ten-second fix.",
+   "tags": [
+    "problem",
+    "how-to"
+   ]
+  },
+  {
+   "id": "hook-x-vs-y",
+   "kind": "hook",
+   "title": "X versus Y",
+   "structure": "[Option A] or [option B]: which one fits [audience] better?",
+   "tags": [
+    "comparison"
+   ]
+  },
+  {
+   "id": "hook-three-signs",
+   "kind": "hook",
+   "title": "Three signs",
+   "structure": "Three signs you have outgrown your current [thing].",
+   "tags": [
+    "problem",
+    "list"
+   ]
+  },
+  {
+   "id": "hook-if-you",
+   "kind": "hook",
+   "title": "If you are an audience",
+   "structure": "If you are [audience descriptor], this is for you.",
+   "tags": [
+    "problem"
+   ]
+  },
+  {
+   "id": "hook-why-costs",
+   "kind": "hook",
+   "title": "Why it costs what it does",
+   "structure": "Why [category item] costs what it does, in under 20 seconds.",
+   "tags": [
+    "price"
+   ]
+  },
+  {
+   "id": "hook-what-buys",
+   "kind": "hook",
+   "title": "What this budget buys",
+   "structure": "What [amount] actually buys you in [category].",
+   "tags": [
+    "price",
+    "comparison"
+   ]
+  },
+  {
+   "id": "hook-real-reason",
+   "kind": "hook",
+   "title": "The real reason",
+   "structure": "The real reason [familiar annoyance] keeps happening.",
+   "tags": [
+    "curiosity",
+    "myth"
+   ]
+  },
+  {
+   "id": "hook-before-buy",
+   "kind": "hook",
+   "title": "Before you buy",
+   "structure": "Before you buy [category item], check these three things.",
+   "tags": [
+    "comparison",
+    "how-to"
+   ]
+  },
+  {
+   "id": "hook-once-a-week",
+   "kind": "hook",
+   "title": "Once a week habit",
+   "structure": "Do this once a week and [small task] stops being a chore.",
+   "tags": [
+    "routine",
+    "how-to"
+   ]
+  },
+  {
+   "id": "hook-wait-end",
+   "kind": "hook",
+   "title": "Stay to the end",
+   "structure": "Stay until the last tip, it is the one people skip.",
+   "tags": [
+    "curiosity",
+    "list"
+   ]
+  },
+  {
+   "id": "hook-quick-question",
+   "kind": "hook",
+   "title": "Quick question",
+   "structure": "Quick question for anyone who [audience situation]: how do you handle [task]?",
+   "tags": [
+    "curiosity"
+   ]
+  },
+  {
+   "id": "hook-doing-wrong",
+   "kind": "hook",
+   "title": "Maybe doing it the long way",
+   "structure": "You might be doing [task] the long way round.",
+   "tags": [
+    "problem",
+    "how-to"
+   ]
+  },
+  {
+   "id": "hook-myth-bust",
+   "kind": "hook",
+   "title": "Myth bust",
+   "structure": "You have probably heard that [common belief]. Here is what is actually true.",
+   "tags": [
+    "myth"
+   ]
+  },
+  {
+   "id": "hook-in-seconds",
+   "kind": "hook",
+   "title": "In N seconds",
+   "structure": "[Task] in [number] seconds, step by step.",
+   "tags": [
+    "how-to",
+    "demo"
+   ]
+  },
+  {
+   "id": "hook-cheaper-way",
+   "kind": "hook",
+   "title": "The cheaper route",
+   "structure": "There is a cheaper way to [outcome] than the one most people use.",
+   "tags": [
+    "price",
+    "comparison"
+   ]
+  },
+  {
+   "id": "hook-morning-minute",
+   "kind": "hook",
+   "title": "One-minute routine",
+   "structure": "A one-minute [morning, desk or bedtime] routine for [audience].",
+   "tags": [
+    "routine"
+   ]
+  },
+  {
+   "id": "hook-small-detail",
+   "kind": "hook",
+   "title": "The small detail",
+   "structure": "The small detail in [category item] that changes how it feels to use.",
+   "tags": [
+    "curiosity",
+    "demo"
+   ]
+  },
+  {
+   "id": "hook-top-three",
+   "kind": "hook",
+   "title": "Top three",
+   "structure": "Top three things to look for in [category item].",
+   "tags": [
+    "list",
+    "comparison"
+   ]
+  },
+  {
+   "id": "hook-hidden-cost",
+   "kind": "hook",
+   "title": "Hidden cost",
+   "structure": "The hidden cost of [common alternative] nobody puts on the label.",
+   "tags": [
+    "price",
+    "myth"
+   ]
+  },
+  {
+   "id": "hook-what-if",
+   "kind": "hook",
+   "title": "What if",
+   "structure": "What if [everyday task] took half the steps?",
+   "tags": [
+    "curiosity"
+   ]
+  }
+ ]
+}

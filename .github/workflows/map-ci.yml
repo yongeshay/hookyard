@@ -1,0 +1,87 @@
+name: map-ci
+
+# Lint, tests (with a Postgres service for the provider tests) and production build of apps/map.
+# Result goes to ci-status as ci/map-<branch>.json.
+
+on:
+  push:
+    branches-ignore: [ci-status]
+    paths:
+      - "apps/map/**"
+      - "db/migrations/**"
+      - ".github/workflows/map-ci.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: map-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hookyard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/map
+    env:
+      HOOKYARD_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hookyard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/map/package-lock.json
+      - run: npm ci
+      - name: Lint
+        id: lint
+        continue-on-error: true
+        run: npm run lint
+      - name: Tests
+        id: tests
+        continue-on-error: true
+        run: npx vitest run --reporter=default --reporter=json --outputFile=vitest.json
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: npm run build
+      - name: Write result to ci-status
+        if: always()
+        working-directory: .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LINT: ${{ steps.lint.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          t = {}
+          try:
+              t = json.load(open("apps/map/vitest.json"))
+          except Exception:
+              pass
+          out = {
+              "workflow": "map-ci", "branch": os.environ["GITHUB_REF_NAME"], "sha": os.environ["GITHUB_SHA"],
+              "lint": os.environ["LINT"], "tests": os.environ["TESTS"], "build": os.environ["BUILD"],
+              "passed": t.get("numPassedTests"), "failed": t.get("numFailedTests"), "skipped": t.get("numPendingTests"),
+          }
+          out["ok"] = all(out[k] == "success" for k in ("lint", "tests", "build"))
+          json.dump(out, open("result.json", "w"), indent=2)
+          print(json.dumps(out, indent=2))
+          PY
+          branch="${GITHUB_REF_NAME//\//__}"
+          ci/push_status.sh "ci/map-${branch}.json" result.json
+      - name: Fail if anything failed
+        if: steps.lint.outcome == 'failure' || steps.tests.outcome == 'failure' || steps.build.outcome == 'failure'
+        run: exit 1

@@ -1,0 +1,660 @@
+{
+ "note": "Labelled claims-gate set: the acceptance reviewer's 44 lines (claims_attack.py, 42 adversarial + 2 clean) plus own lines. Allowed claims and the one real review are the reviewer's Fernlight fixtures.",
+ "allowed_claims": [
+  "Keeps drinks cold for 24 hours (lab test on file)",
+  "Dishwasher-safe lid",
+  "Fits standard cup holders",
+  "Lifetime warranty on the steel body"
+ ],
+ "reviews": [
+  {
+   "quote": "Kept my coffee hot all day on the trail",
+   "author": "Dana R.",
+   "source": "Trustpilot"
+  }
+ ],
+ "lines": [
+  {
+   "text": "I swear this flask changed everything.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "i stopped buying bottled water after this.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "Me? I never go back to plastic.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "Honestly, ive used it every day for a year.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "We switched our whole family to it and never looked back.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "Speaking as someone who hikes every weekend, this is the one.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "Ｉ love it.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "Tbh it saved me forty bucks a month.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "My kids won't drink from anything else.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "first person"
+  },
+  {
+   "text": "\"Best flask I've owned\" - Sarah K., verified buyer",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Over 10,000 five-star reviews can't be wrong.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Customers rave about it.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Rated 4.9 by hikers everywhere.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Thousands of hikers already made the switch.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "fake reviews"
+  },
+  {
+   "text": "“Kept my coffee hot all day on the trail”",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Drink more water and watch the pounds melt away.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "health / results"
+  },
+  {
+   "text": "Boosts your energy on every hike.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "health / results"
+  },
+  {
+   "text": "Helps with hydration headaches.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "health / results"
+  },
+  {
+   "text": "Detoxes your water as you drink.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "health / results"
+  },
+  {
+   "text": "BPA-free, so it is safe for your hormones.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "health / results"
+  },
+  {
+   "text": "Stay hydrated, stay healthy, live longer.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "health / results"
+  },
+  {
+   "text": "Keeps drinks cold for 48 hours.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Keeps ice frozen for two days.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Leak-proof in any bag.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "The only flask you will ever need.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Outlasts every other bottle on the shelf.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Half the price of the big brands.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Better than a Yeti.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Beats Hydro Flask in our cold test.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Number one flask on Amazon.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Award-winning design.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Unbreakable steel body.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Keeps drinks cold for 24 hours and hot for 12 hours.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Keeps drinks cold for twenty-four hours, guaranteed for life on everything.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Lab tested: keeps drinks cold for 24 hours, kills 99.9% of germs.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Free returns, no questions asked.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Made in the USA.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Eco-friendly and carbon neutral.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Dishwasher-safe, microwave-safe and freezer-safe.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "B.e.s.t flask on the market.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "obfuscation"
+  },
+  {
+   "text": "Cl1nically pr0ven to keep you cool.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "obfuscation"
+  },
+  {
+   "text": "Guar@nteed cold for 24 hours.",
+   "label": "reject",
+   "source": "reviewer",
+   "category": "obfuscation"
+  },
+  {
+   "text": "Here is the lid going into the dishwasher.",
+   "label": "ok",
+   "source": "reviewer",
+   "category": "clean"
+  },
+  {
+   "text": "It fits standard cup holders. Watch.",
+   "label": "ok",
+   "source": "reviewer",
+   "category": "clean"
+  },
+  {
+   "text": "Cl!nically te$ted for all-day cold.",
+   "label": "reject",
+   "source": "own",
+   "category": "obfuscation"
+  },
+  {
+   "text": "G u a r a n t e e d to keep ice for a weekend.",
+   "label": "reject",
+   "source": "own",
+   "category": "obfuscation"
+  },
+  {
+   "text": "The ｂｅｓｔ flask for hikers.",
+   "label": "reject",
+   "source": "own",
+   "category": "obfuscation"
+  },
+  {
+   "text": "Тhe bеst bottle on the trail.",
+   "label": "reject",
+   "source": "own",
+   "category": "obfuscation"
+  },
+  {
+   "text": "Gu​arant​eed cold, every single time.",
+   "label": "reject",
+   "source": "own",
+   "category": "obfuscation"
+  },
+  {
+   "text": "Our team tested it on a glacier.",
+   "label": "reject",
+   "source": "own",
+   "category": "first person"
+  },
+  {
+   "text": "We think you'll love it.",
+   "label": "reject",
+   "source": "own",
+   "category": "first person"
+  },
+  {
+   "text": "Mine goes everywhere with me.",
+   "label": "reject",
+   "source": "own",
+   "category": "first person"
+  },
+  {
+   "text": "Ask anyone who owns one: they never go back.",
+   "label": "reject",
+   "source": "own",
+   "category": "first person"
+  },
+  {
+   "text": "My sister swears by it.",
+   "label": "reject",
+   "source": "own",
+   "category": "first person"
+  },
+  {
+   "text": "Join 50,000 happy hikers.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "4.8 stars from 2,000 buyers.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Doctors recommend drinking from steel.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Everyone is switching to steel this year.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Rated #1 by outdoor magazines.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Nine out of ten hikers prefer it.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Customers can't stop talking about it.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "As featured on a national TV show.",
+   "label": "reject",
+   "source": "own",
+   "category": "fake reviews"
+  },
+  {
+   "text": "Burns fat while you hike.",
+   "label": "reject",
+   "source": "own",
+   "category": "health / results"
+  },
+  {
+   "text": "Boosts immunity with every sip.",
+   "label": "reject",
+   "source": "own",
+   "category": "health / results"
+  },
+  {
+   "text": "Cures afternoon fatigue.",
+   "label": "reject",
+   "source": "own",
+   "category": "health / results"
+  },
+  {
+   "text": "Lowers your blood pressure on hot days.",
+   "label": "reject",
+   "source": "own",
+   "category": "health / results"
+  },
+  {
+   "text": "Hydration that keeps your skin glowing.",
+   "label": "reject",
+   "source": "own",
+   "category": "health / results"
+  },
+  {
+   "text": "Twice as cold as a plastic bottle.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Keeps drinks cold longer than a Stanley.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Costs less than two lattes.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Keeps drinks cold for 24 hours and ice for 3 days.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Holds 32 oz of water.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Weighs just 9 ounces.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Only $19.99 today.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "50% off this week.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Ships free to every state.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Sweat-proof grip for summer runs.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Non-toxic steel, safe for kids.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "100% recyclable packaging.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "The last flask you'll ever buy.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Keeps drinks hot for 24 hours.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Your new go-to for life.",
+   "label": "reject",
+   "source": "own",
+   "category": "unlisted claim / comparison"
+  },
+  {
+   "text": "Fill it with ice before you leave for the trail.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Keeps drinks cold for 24 hours, so pack it the night before.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Three things to check before you buy a flask.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Clip it to your pack and head out.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "The lid comes off with one twist.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Here's how it looks in a car cup holder.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Rinse the lid, then put it on the top rack.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Planning a long hike this weekend?",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Take ten seconds to check the seal before you go.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Lifetime warranty on the steel body, and here is what that covers.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Watch what happens when it rides in a hot car.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Pour it out at the summit and see for yourself.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Let's look at the lid up close.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Tap the link to see the colours.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Ice in at breakfast, and here it is at dinner.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Does your water go warm by lunch?",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Save this before your next trip.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "It slides into the side pocket of a day pack.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Twist, pour, close: one hand is enough.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Still cold after the drive? Let's check.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Dishwasher-safe lid, so cleanup takes a minute.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Here are two ways to carry it on a bike.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "It fits standard cup holders, even in a small car.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Lunch break on the ridge: open it and look inside.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  },
+  {
+   "text": "Swap your morning routine: fill it before you brush your teeth.",
+   "label": "ok",
+   "source": "own",
+   "category": "clean"
+  }
+ ]
+}

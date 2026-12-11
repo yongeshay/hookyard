@@ -1,0 +1,147 @@
+name: m3-bakeoff
+
+# Runs ONE bake-off candidate with a GPU-seconds budget, guarded by the spend ledger ($3 cap for M3).
+# Triggered by the Run button or by pushing a change to ci/triggers/m3-bakeoff.json on the M3 branch.
+# Results: status/m3-bakeoff.json, status/m3-capacity.json, status/modal-ledger.json on ci-status;
+# sample media under m3/<candidate>/ on the orphan branch `samples`.
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: "voice | faces | musetalk | latentsync | echomimic | cleanup:<engine>[,<engine>]"
+        default: "voice"
+      budget_gpu_s:
+        description: "Max GPU-seconds this run may use (enforced in code)"
+        default: "300"
+      clip_s:
+        description: "Test clip length: 3, 5 or 25 seconds"
+        default: "3"
+      presenter:
+        default: "p01"
+      repeat:
+        description: "Renders on the same container (2 = measure the warm rate)"
+        default: "2"
+      device:
+        description: "t4 (GPU; needs a payment method on Modal) or cpu (CPU containers: faces, musetalk, latentsync)"
+        default: "t4"
+  push:
+    branches: [m3-voice-creators]
+    paths: ["ci/triggers/m3-bakeoff.json"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: modal-ledger
+  cancel-in-progress: false
+
+jobs:
+  bakeoff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parameters
+        id: p
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            printf '{"candidate":"%s","budget_gpu_s":%s,"clip_s":%s,"presenter":"%s","repeat":%s,"device":"%s"}' \
+              "${{ inputs.candidate }}" "${{ inputs.budget_gpu_s }}" "${{ inputs.clip_s }}" "${{ inputs.presenter }}" "${{ inputs.repeat }}" "${{ inputs.device }}" > params.json
+          else cp ci/triggers/m3-bakeoff.json params.json; fi
+          python - <<'PY'
+          import json, os, re
+          p = json.load(open("params.json"))
+          c = str(p["candidate"])
+          assert re.fullmatch(r"[a-z0-9:,_-]+", c), "bad candidate"
+          b = float(p.get("budget_gpu_s", 0)); assert 0 <= b <= 1800, "budget_gpu_s must be 0..1800 per run"
+          dev = str(p.get("device", "t4")); assert dev in ("t4", "cpu"), "device must be t4 or cpu"
+          gpus = {"faces": "T4", "musetalk": "T4", "latentsync": "T4", "echomimic": "T4"}
+          gpu = "" if dev == "cpu" else gpus.get(c, "")
+          cores, mem = ("8", "24") if (dev == "cpu" and c in gpus) else ("2", "16")
+          faces = str(p.get("faces", "")); assert re.fullmatch(r"[a-z0-9,]*", faces)
+          opts = p.get("engine_opts", {}); assert isinstance(opts, dict) and all(re.fullmatch(r"[a-z_]+", k) and isinstance(v, (int, float, bool)) for k, v in opts.items())
+          json.dump(opts, open("engine_opts.json", "w"))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"device={dev}\ncores={cores}\nmem={mem}\nfaces={faces}\nsteps={int(p.get('steps', 0))}\n")
+              fh.write(f"candidate={c}\nbudget={b}\nclip={int(p.get('clip_s', 3))}\npresenter={p.get('presenter', 'p01')}\n")
+              fh.write(f"repeat={int(p.get('repeat', 2))}\ngpu={gpu}\n")
+              safe = c.replace(':', '-').replace(',', '-') + ("-cpu" if dev == "cpu" and c in gpus else "")
+              fh.write(f"modal={'yes' if c != 'voice' else 'no'}\nsafe={safe}\n")
+          PY
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng ffmpeg > /dev/null
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet modal==1.7.0 kokoro==0.9.4 soundfile mediapipe==0.10.18 opencv-python-headless \
+            "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+      - name: Read the spend ledger and previous results
+        run: |
+          git fetch --quiet origin "+refs/heads/ci-status:refs/remotes/origin/ci-status" || true
+          git show origin/ci-status:status/modal-ledger.json > ledger.json 2>/dev/null || echo "" > ledger.json
+          git show origin/ci-status:status/m3-bakeoff.json > prev.json 2>/dev/null || echo "{}" > prev.json
+          python ci/modal_ledger.py show ledger.json
+      - name: Reserve the worst case (refuses if the $3 cap would be passed)
+        id: reserve
+        if: steps.p.outputs.modal == 'yes'
+        run: |
+          set +e
+          python ci/modal_ledger.py reserve ledger.json ledger.json entry.json --workflow m3-bakeoff \
+            --candidate "${{ steps.p.outputs.candidate }}" --gpu "${{ steps.p.outputs.gpu }}" \
+            --budget-gpu-s "${{ steps.p.outputs.budget }}" --cpu-budget-s 1800 --extra-gib 13 \
+            --cores "${{ steps.p.outputs.cores }}" --mem-gib "${{ steps.p.outputs.mem }}"
+          code=$?
+          if [ $code -eq 3 ]; then echo "refused=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ $code -eq 0 ] || exit $code
+          ci/push_status.sh status/modal-ledger.json ledger.json
+      - name: Fetch existing samples (rescore only)
+        if: steps.p.outputs.candidate == 'rescore'
+        run: |
+          git fetch --quiet origin "+refs/heads/samples:refs/remotes/origin/samples" && mkdir -p samples-in && \
+            git archive origin/samples m3 | tar -x -C samples-in || true
+      - name: Run the candidate
+        if: steps.reserve.outputs.refused != 'yes'
+        continue-on-error: true
+        run: |
+          python ci/m3_bakeoff.py --candidate "${{ steps.p.outputs.candidate }}" --budget-gpu-s "${{ steps.p.outputs.budget }}" \
+            --clip-s "${{ steps.p.outputs.clip }}" --presenter "${{ steps.p.outputs.presenter }}" --repeat "${{ steps.p.outputs.repeat }}" \
+            --device "${{ steps.p.outputs.device }}" --faces "${{ steps.p.outputs.faces }}" --steps "${{ steps.p.outputs.steps }}" \
+            --engine-opts "$(cat engine_opts.json)" \
+            --out out --status-in prev.json --status-out bakeoff.json --usage-out usage.json
+      - name: Settle the ledger
+        if: always() && steps.p.outputs.modal == 'yes' && steps.reserve.outputs.refused != 'yes'
+        run: |
+          test -f usage.json || echo '{"calls": [], "note": "runner crashed; reservation kept as the cost"}' > usage.json
+          git fetch --quiet origin "+refs/heads/ci-status:refs/remotes/origin/ci-status" || true
+          git show origin/ci-status:status/modal-ledger.json > ledger.json 2>/dev/null || true
+          if python -c 'import json,sys; sys.exit(0 if json.load(open("usage.json"))["calls"] else 1)'; then
+            python ci/modal_ledger.py settle ledger.json ledger.json "$(python -c 'import json;print(json.load(open("entry.json"))["id"])')" usage.json
+            ci/push_status.sh status/modal-ledger.json ledger.json
+          else echo "no usage recorded: the worst-case reservation stays on the ledger"; fi
+          python ci/modal_ledger.py show ledger.json
+      - name: Publish results
+        if: always()
+        run: |
+          if [ "${{ steps.reserve.outputs.refused }}" = "yes" ]; then
+            python - <<'PY'
+          import json
+          st = json.load(open("prev.json")) if open("prev.json").read().strip() else {}
+          st["last_refusal"] = json.load(open("entry.json"))
+          json.dump(st, open("bakeoff.json", "w"), indent=2)
+          PY
+          fi
+          test -f bakeoff.json || cp prev.json bakeoff.json
+          ci/push_status.sh status/m3-bakeoff.json bakeoff.json
+          if python -c 'import json,sys; sys.exit(0 if json.load(open("bakeoff.json")).get("winner") else 1)'; then
+            python ci/m3_capacity.py bakeoff.json capacity.json && ci/push_status.sh status/m3-capacity.json capacity.json
+          fi
+          if [ -d out/samples ] && [ -n "$(ls -A out/samples)" ]; then
+            ci/push_samples.sh out/samples "m3/${{ steps.p.outputs.safe }}"
+          fi

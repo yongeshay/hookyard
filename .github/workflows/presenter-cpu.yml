@@ -1,0 +1,187 @@
+name: presenter-cpu
+
+# The free presenter route on GitHub Actions CPU runners (no Modal anywhere in this workflow).
+# Push a change to ci/triggers/presenter-cpu.json on branch real-video-cpu:
+#   {"tasks": ["bench", "portrait"], "presenter": "h01", "clip_s": 3, "full_clip_s": 2, "nonce": N}
+#   bench     MuseTalk 1.5 in-process on a short clip (TAESD and full VAE decoder): compute seconds per footage second
+#   portrait  one synthetic portrait with SDXL base 1.0 on the CPU, from assets/presenters/<presenter>.json (run ONCE)
+# Results: status/presenter-cpu.json on ci-status; the portrait and the bench clips under real/presenters/ on samples.
+on:
+  push:
+    branches: [real-video-cpu]
+    paths: ["ci/triggers/presenter-cpu.json"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: presenter-cpu
+  cancel-in-progress: false
+
+env:
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  params:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      bench: ${{ steps.p.outputs.bench }}
+      portrait: ${{ steps.p.outputs.portrait }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = json.load(open("ci/triggers/presenter-cpu.json"))
+          t = set(p.get("tasks") or [])
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"bench={'yes' if 'bench' in t else 'no'}\nportrait={'yes' if 'portrait' in t else 'no'}\n")
+          PY
+
+  bench:
+    needs: params
+    if: needs.params.outputs.bench == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Machine
+        run: nproc; free -g; lscpu | grep -E "Model name|^CPU\(s\)|Thread|Flags" | cut -c1-160
+      - name: System packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Python packages
+        run: ci/install_presenter_cpu.sh
+      - name: Restore MuseTalk weights
+        id: wcache
+        uses: actions/cache@v4
+        with:
+          path: ~/hk-models/musetalk
+          key: hk-musetalk-weights-v1
+          restore-keys: hk-musetalk-weights-
+      - name: Download weights and code
+        run: |
+          python - <<'PY'
+          import json, sys
+          sys.path.insert(0, ".")
+          from gpu.musetalk_local import default_paths, ensure_repo, ensure_weights
+          repo, w = default_paths()
+          print(json.dumps(ensure_weights(w)))
+          ensure_repo(repo)
+          PY
+          du -sh ~/hk-models/musetalk
+      - name: Test inputs (an earlier synthetic still and voice line from the samples branch)
+        run: |
+          git fetch --quiet --depth 1 origin "+refs/heads/samples:refs/remotes/origin/samples"
+          git show origin/samples:m3/musetalk-cpu/musetalk-cpu-p01-3s.mp4 > clip.mp4
+          git show origin/samples:m3/voice/voice-bf_emma.wav > voice.wav
+          ffmpeg -v error -y -i clip.mp4 -frames:v 1 still.png
+      - name: Bench
+        run: |
+          p() { python3 -c "import json;print(json.load(open('ci/triggers/presenter-cpu.json')).get('$1','$2'))"; }
+          python ci/bench_musetalk.py --still still.png --wav voice.wav --clip-s "$(p clip_s 3)" --full-clip-s "$(p full_clip_s 2)" \
+            --decoders taesd,full --out bench.json --keep bench_out
+      - name: Report
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, time
+          b = json.load(open("bench.json")) if os.path.exists("bench.json") else {"error": "bench did not finish"}
+          b["job_wall_s"] = round(time.time() - int(os.environ["T0"]), 1)
+          b["weights_cache_hit"] = "${{ steps.wcache.outputs.cache-hit }}"
+          json.dump(b, open("bench_report.json", "w"), indent=2)
+          PY
+          cat bench_report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench
+          path: |
+            bench_report.json
+            bench_out/*.mp4
+          retention-days: 3
+
+  portrait:
+    needs: params
+    if: needs.params.outputs.portrait == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Machine, disk space and extra swap (SDXL needs about 6 GB resident and 7 GB of weights)
+        run: |
+          nproc; free -g; df -h / /mnt
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+          sudo fallocate -l 6G /mnt/hk-swap && sudo chmod 600 /mnt/hk-swap && sudo mkswap /mnt/hk-swap >/dev/null && sudo swapon /mnt/hk-swap || true
+          free -g; df -h / /mnt
+      - name: Python packages
+        run: |
+          pip install --quiet "torch==2.5.1" --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "diffusers==0.33.1" "transformers==4.48.0" "accelerate==1.2.1" "safetensors==0.4.5" \
+            "huggingface_hub==0.30.2" "pillow==11.0.0" "numpy<2"
+      - name: Generate (once)
+        run: |
+          id=$(python3 -c "import json;print(json.load(open('ci/triggers/presenter-cpu.json')).get('presenter','h01'))")
+          mkdir -p out
+          python ci/make_portrait.py --spec "assets/presenters/$id.json" --weights ~/hk-models --download \
+            --out "out/$id.png" --record "out/$id.run.json" --compute fp32
+          echo "PID_=$id" >> "$GITHUB_ENV"
+      - name: Report
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, time
+          p = f"out/{os.environ.get('PID_', 'h01')}.run.json"
+          r = json.load(open(p)) if os.path.exists(p) else {"error": "portrait did not finish"}
+          r["job_wall_s"] = round(time.time() - int(os.environ["T0"]), 1)
+          json.dump(r, open("portrait_report.json", "w"), indent=2)
+          PY
+          cat portrait_report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portrait
+          path: |
+            portrait_report.json
+            out/*.png
+          retention-days: 3
+
+  report:
+    needs: [params, bench, portrait]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Status and samples
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, time
+          s = {"workflow": "presenter-cpu", "sha": os.environ["GITHUB_SHA"], "run_id": os.environ["GITHUB_RUN_ID"],
+               "finished_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "modal": "not used"}
+          for name in ("bench", "portrait"):
+              f = f"art/{name}/{name}_report.json"
+              s[name] = json.load(open(f)) if os.path.exists(f) else None
+          json.dump(s, open("status.json", "w"), indent=2)
+          PY
+          cat status.json
+          ci/push_status.sh status/presenter-cpu.json status.json
+          mkdir -p media
+          cp art/portrait/out/*.png media/ 2>/dev/null || true
+          cp art/bench/bench_out/*.mp4 media/ 2>/dev/null || true
+          if [ -n "$(ls -A media)" ]; then ci/push_samples.sh media real/presenters; fi

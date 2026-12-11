@@ -1,0 +1,108 @@
+name: modal-deploy
+
+# Deploys the Modal apps in gpu/ (image builds happen here, not during bake-off runs).
+# Triggered by the Run button or by pushing a change to ci/triggers/modal-deploy.json on the M3 branch.
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: "Comma list: faces,musetalk,latentsync,echomimic,voice,storage (or all)"
+        default: "all"
+      device:
+        description: "t4 (GPU apps) or cpu (CPU variants of faces, musetalk, latentsync; app names end in -cpu)"
+        default: "t4"
+  push:
+    branches: [m3-voice-creators]
+    paths: ["ci/triggers/modal-deploy.json"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: modal-ledger   # one Modal-spending workflow at a time, so the ledger is never written twice at once
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet modal==1.7.0
+      - name: Pick apps
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then apps="${{ inputs.apps }}"; dev="${{ inputs.device }}";
+          else apps="$(python -c 'import json;print(",".join(json.load(open("ci/triggers/modal-deploy.json"))["apps"]))')";
+               dev="$(python -c 'import json;print(json.load(open("ci/triggers/modal-deploy.json")).get("device","t4"))')"; fi
+          case "$dev" in t4|cpu) ;; *) echo "bad device"; exit 1;; esac
+          echo "device=$dev" >> "$GITHUB_OUTPUT"
+          [ "$apps" = "all" ] && apps="faces,musetalk,latentsync,echomimic,voice,storage"
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+      - name: Read the spend ledger
+        run: |
+          git fetch --quiet origin "+refs/heads/ci-status:refs/remotes/origin/ci-status" || true
+          git show origin/ci-status:status/modal-ledger.json > ledger.json 2>/dev/null || echo "" > ledger.json
+      - name: Reserve build time on the ledger (CPU only; builds may be free, we book them anyway)
+        run: |
+          python ci/modal_ledger.py reserve ledger.json ledger.json entry.json --workflow modal-deploy \
+            --candidate "deploy:${{ steps.pick.outputs.apps }}" --gpu "" --budget-gpu-s 0 --cpu-budget-s 7200
+          ci/push_status.sh status/modal-ledger.json ledger.json
+      - name: Deploy
+        run: |
+          set +e
+          echo '{}' > deploy.json
+          for a in $(echo "${{ steps.pick.outputs.apps }}" | tr ',' ' '); do
+            start=$(date +%s)
+            HOOKYARD_DEVICE="${{ steps.pick.outputs.device }}" timeout 3000 modal deploy -m "gpu.app_${a}" > "deploy-${a}.log" 2>&1
+            code=$?
+            secs=$(( $(date +%s) - start ))
+            tail -n 40 "deploy-${a}.log"
+            url="$(grep -oE 'https://[A-Za-z0-9.-]+\.modal\.run' "deploy-${a}.log" | head -1)"
+            err="$(grep -oE '[A-Za-z]+(Error|Exception)' "deploy-${a}.log" | tail -1)"
+            key="$a"; [ "${{ steps.pick.outputs.device }}" = "cpu" ] && key="${a}-cpu"
+            python - "$key" "$code" "$secs" "$url" "$err" "$a" <<'PY'
+          import json, re, sys
+          a, code, secs, url, err, src = sys.argv[1:]
+          d = json.load(open("deploy.json"))
+          secretish = re.compile(r"(ak-|as-|hf_|ghp_|ghs_|AIza)[A-Za-z0-9_-]{6,}")
+          lines = [secretish.sub("[redacted]", l.rstrip())[:240] for l in open(f"deploy-{src}.log", errors="replace")]
+          lines = [l for l in lines if l.strip()]
+          d[a] = {"ok": code == "0", "exit": int(code), "seconds": int(secs), "url": url or None,
+                  "error_class": None if code == "0" else (err or f"exit{code}"),
+                  "log_tail": None if code == "0" else lines[-25:]}
+          json.dump(d, open("deploy.json", "w"))
+          PY
+          done
+          exit 0
+      - name: Settle the ledger and publish results
+        if: always()
+        run: |
+          git fetch --quiet origin "+refs/heads/ci-status:refs/remotes/origin/ci-status" || true
+          git show origin/ci-status:status/modal-deploy.json > prev-deploy.json 2>/dev/null || echo '{}' > prev-deploy.json
+          python - <<'PY'
+          import json, os, datetime
+          d = json.load(open("deploy.json")) if os.path.exists("deploy.json") else {}
+          try:
+              prev = json.load(open("prev-deploy.json")).get("apps", {})
+          except ValueError:
+              prev = {}
+          calls = [{"gpu": None, "seconds": v["seconds"], "cores": 2.0, "mem_gib": 8.0, "what": f"build {k}"} for k, v in d.items()]
+          json.dump({"calls": calls, "note": "image builds (estimate; Modal may not bill builds)"}, open("usage.json", "w"))
+          apps = {**prev, **d}
+          out = {"updated": datetime.datetime.now(datetime.timezone.utc).isoformat(), "commit": os.environ.get("GITHUB_SHA"),
+                 "apps": apps, "storage_url": (apps.get("storage") or {}).get("url")}
+          json.dump(out, open("deploy-status.json", "w"), indent=2)
+          print(json.dumps(out, indent=2))
+          PY
+          git show origin/ci-status:status/modal-ledger.json > ledger.json 2>/dev/null || true
+          python ci/modal_ledger.py settle ledger.json ledger.json "$(python -c 'import json;print(json.load(open("entry.json"))["id"])')" usage.json || true
+          ci/push_status.sh status/modal-ledger.json ledger.json
+          ci/push_status.sh status/modal-deploy.json deploy-status.json

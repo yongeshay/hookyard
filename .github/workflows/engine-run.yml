@@ -1,0 +1,108 @@
+name: engine-run
+
+# The engine making videos on the live database: every 6 hours (and on the Run button). See ci/engine_run.py.
+# It runs every due pipeline job, including `pipeline.start_brief` jobs the dashboard's "Start making videos" button
+# inserts, within hard limits per run: 25 minutes of work, 200 jobs, 30 Gemini calls (HOOKYARD_LLM_MAX_CALLS).
+# Modal (presenter filming) is called ONLY when this month's Modal ledger is under HOOKYARD_MODAL_MONTHLY_USD
+# (default: the $5 free credit, x3 for Modal's own meter) and the repo variable HOOKYARD_MODAL_PAUSED_UNTIL is not in
+# the future. The default pause is 2027-01-01 because Modal's own billing-cycle limit was reached in December 2026;
+# set the variable (Settings > Secrets and variables > Actions > Variables) to an earlier date to allow filming.
+# While Modal is not allowed, presenter jobs wait in the `waiting_for_gpu_budget` state instead of failing.
+# Sandbox is forced on: nothing is posted and no ad money is spent. A plan step first checks what is due, so a run
+# with nothing to do installs nothing and takes under a minute. GitHub runs `schedule:` only from the default branch.
+# Result: status/engine-run.json on ci-status (counts and error class names only).
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: engine-run
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      HK_TOOLS: /home/runner/hk-tools
+      HOOKYARD_SANDBOX: "1"
+      HOOKYARD_COST_CAP_USD: "0"
+      HOOKYARD_MODAL_PAUSED_UNTIL: ${{ vars.HOOKYARD_MODAL_PAUSED_UNTIL || '2027-01-01' }}
+      HOOKYARD_MODAL_MONTHLY_USD: ${{ vars.HOOKYARD_MODAL_MONTHLY_USD || '5' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "psycopg[binary]>=3.1"
+      - name: Plan (reads only)
+        id: plan
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          python ci/engine_run.py plan --out plan.json --outputs plan.env
+          cat plan.env >> "$GITHUB_OUTPUT"
+      - name: System packages (media work only)
+        if: steps.plan.outputs.media == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core espeak-ng > /dev/null
+      - name: Python packages (media work only)
+        if: steps.plan.outputs.media == 'true'
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet modal==1.7.0 kokoro==0.9.4 soundfile mediapipe==0.10.18 opencv-python-headless pillow numpy \
+            "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+      - name: Restore whisper.cpp build and model (media work only)
+        if: steps.plan.outputs.media == 'true'
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp (cold cache only)
+        if: steps.plan.outputs.media == 'true' && steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Run due jobs
+        id: run
+        if: steps.plan.outputs.due != '0'
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HOOKYARD_GEMINI_MODEL: ${{ vars.HOOKYARD_GEMINI_MODEL }}
+          MODAL_TOKEN_ID: ${{ steps.plan.outputs.modal == 'true' && secrets.MODAL_TOKEN_ID || '' }}
+          MODAL_TOKEN_SECRET: ${{ steps.plan.outputs.modal == 'true' && secrets.MODAL_TOKEN_SECRET || '' }}
+          HOOKYARD_LLM_MAX_CALLS: "30"
+          HOOKYARD_BRAIN: gemini
+          HOOKYARD_TRENDS: auto
+          HOOKYARD_VOICE: kokoro
+          HOOKYARD_RENDER: ffmpeg
+          HOOKYARD_STORAGE: modal_volume
+          HOOKYARD_AVATAR: modal_presenter
+          HOOKYARD_AVATAR_ENGINE: musetalk
+          HOOKYARD_AVATAR_DEVICE: cpu
+          HOOKYARD_MODAL_GPU_S: "1200"
+          HOOKYARD_MODAL_MAX_USD: "0.90"
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          META_AD_LIBRARY_TOKEN: ${{ secrets.META_AD_LIBRARY_TOKEN }}
+        run: |
+          export HOOKYARD_WHISPER_CLI="$HK_TOOLS/whisper.cpp/build/bin/whisper-cli" HOOKYARD_WHISPER_MODEL="$HK_TOOLS/whisper.cpp/models/ggml-base.bin"
+          python ci/engine_run.py run --minutes 25 --max-jobs 200 --status engine-run.json
+      - name: Publish status
+        if: always()
+        run: |
+          if [ -f engine-run.json ]; then f=engine-run.json; else f=plan.json; fi
+          test -f "$f" || { echo '{"ok": false, "error_classes": ["engine_run_crashed"]}' > engine-run.json; f=engine-run.json; }
+          busy=$(python -c 'import json,sys; s=json.load(open(sys.argv[1])); print(int(bool(s.get("jobs_run") or s.get("due") or not s.get("ok"))))' "$f")
+          if [ "$busy" = "1" ] || [ "${{ github.event_name }}" != "schedule" ]; then ci/push_status.sh status/engine-run.json "$f"; fi
+      - name: Fail if the run failed
+        if: steps.run.outcome == 'failure'
+        run: exit 1

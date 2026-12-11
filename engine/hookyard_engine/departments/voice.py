@@ -1,0 +1,102 @@
+"""Voice: script -> voice track with word timings, plus one short read per variant hook, in the presenter's cast voice.
+
+The Voice caster's choice comes from Creators (creators.cast), so the presenter and the voice are cast together and every
+clip of this base video (body and alternative hooks) is spoken by the same voice. Lip-sync (creators.render) is driven by
+these exact files.
+"""
+import re
+
+from ..agents import handler
+from .variants import variant_hooks
+
+# The edit stage accepts 20 to 32 s and trims a little silence; aim the read inside this window before anyone films it.
+READ_WINDOW_S = (24.0, 27.5)   # the edit trims ~2-3 s of Kokoro's pauses: about 21-25 s finished
+SPEED_LIMITS = (0.85, 1.15)
+
+
+def spoken_text(script: dict) -> str:
+    """The script as read aloud: its beat lines, each closed with sentence punctuation so the voice pauses between beats
+    (the edit cuts in that pause, and a hook swap joins there). Same words as scripts.body."""
+    lines = [str(x.get("line", "")).strip() for x in (script.get("shots") or [])]
+    lines = [ln for ln in lines if ln]
+    if not lines:
+        return script["body"]
+    return " ".join(ln if ln[-1] in ".!?" else ln + "." for ln in lines)
+
+
+_DOMAIN = re.compile(r"\b([A-Za-z0-9-]+)\.(com|org|net|io|co|app|ai)\b")
+
+
+def speakable(text: str, product_name: str = "", pronunciations: dict | None = None) -> str:
+    """What the voice is given (the captions keep the script's own spelling): a brand kit's pronunciations first
+    ({"word": "spoken form"}), then web addresses read as "name dot com", then an all-capitals brand word of the product
+    name read as a word ("QOVES" -> "Qoves") instead of spelled out letter by letter."""
+    for word, spoken in (pronunciations or {}).items():
+        text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", spoken, text)
+    text = _DOMAIN.sub(lambda m: f"{m.group(1)} dot {m.group(2)}", text)
+    for tok in re.findall(r"\b[A-Z]{4,}\b", product_name or ""):
+        text = re.sub(rf"\b{tok}\b", tok.capitalize(), text)
+    return text
+
+
+def _kit_speech(ctx) -> tuple[str, dict]:
+    row = ctx.conn.execute("select product_name, extra from brand_kits where profile_id=%s order by id desc limit 1",
+                           (ctx.profile_id,)).fetchone()
+    if not row:
+        return "", {}
+    return row["product_name"] or "", (row["extra"] or {}).get("pronunciations") or {}
+
+
+def _ext(audio) -> str:
+    return "wav" if audio.mime == "audio/wav" else "bin"
+
+
+@handler("voice.synthesize", "voice")
+def synthesize(ctx, payload):
+    script = ctx.conn.execute("select * from scripts where id=%s", (payload["script_id"],)).fetchone()
+    voice = ctx.plugins.voice
+    voice_id = payload.get("voice_id")
+    if not voice_id:
+        av = ctx.conn.execute("select external_id, meta from avatars where id=%s", (payload.get("avatar_id"),)).fetchone()
+        voice_id = voice.cast_voice(av["external_id"] if av else "default",
+                                    (av["meta"] or {}).get("voice_group") if av else None)["id"]
+    name = next((v["name"] for v in voice.list_voices() if v["id"] == voice_id), voice_id)
+    ctx.log("Voice caster", f"voice {name} cast for presenter {payload.get('presenter', '?')}")
+    ctx.log("Read director", "read direction set: presenter voice, upbeat, direct; one take per line")
+    product, prons = _kit_speech(ctx)
+    text = speakable(spoken_text(script), product, prons)
+    audio, speed = voice.synthesize(text, voice_id), 1.0
+    lo, hi = READ_WINDOW_S
+    for _ in range(2):   # at most two re-reads at a steadier or brisker pace, so the video lands inside the edit's 20-32 s gate
+        if not getattr(voice, "supports_speed", False) or lo <= audio.duration_s <= hi:
+            break
+        target = lo + 1.0 if audio.duration_s < lo else hi - 1.0
+        speed = round(min(max(speed * audio.duration_s / target, SPEED_LIMITS[0]), SPEED_LIMITS[1]), 3)
+        audio = voice.synthesize(text, voice_id, speed=speed)
+        ctx.log("Read director", f"re-read at {speed:.2f}x pace to fit {lo:.0f} to {hi:.0f}s ({audio.duration_s:.1f}s now)")
+    words = audio.meta.get("words", [])
+    timed = sum(1 for w in words if w.get("start") is not None)
+    ok = 5 <= audio.duration_s <= 60
+    ctx.log("Pacing check", f"{audio.duration_s:.1f}s read, {len(script['body'].split()) / max(audio.duration_s, 0.1):.1f} words/s, "
+                            f"{timed} word timings", "done" if ok else "failed")
+    if not ok:
+        raise RuntimeError("pacing check failed")
+    key = f"profiles/{ctx.profile_id}/voice/{script['id']}"
+    uri = ctx.plugins.storage.put(f"{key}.{_ext(audio)}", audio.data)
+    track_id = ctx.insert("voice_tracks", script_id=script["id"], voice_id=voice_id, storage_uri=uri,
+                          duration_s=audio.duration_s)
+    hook_audio = {}
+    for h in variant_hooks(ctx.conn, ctx.profile_id, payload["batch_key"], script["hook_id"], payload.get("variants", 20)):
+        line = speakable(h["text"].strip(), product, prons)
+        line = line if line[-1:] in ".!?" else line + "."
+        a = voice.synthesize(line, voice_id, speed=speed) if speed != 1.0 else voice.synthesize(line, voice_id)
+        hook_audio[str(h["id"])] = {"audio_uri": ctx.plugins.storage.put(f"{key}.hook{h['id']}.{_ext(a)}", a.data),
+                                    "duration_s": a.duration_s, "text": h["text"], "mime": a.mime}
+    if hook_audio:
+        ctx.log("Pacing check", f"{len(hook_audio)} alternative hooks read, "
+                                f"{min(v['duration_s'] for v in hook_audio.values()):.1f} to {max(v['duration_s'] for v in hook_audio.values()):.1f}s")
+    ctx.next_job("creators.render", {**payload, "voice_id": voice_id, "voice_track_id": track_id, "voice_uri": uri,
+                                     "voice_s": audio.duration_s, "voice_mime": audio.mime, "voice_words": words,
+                                     "hook_audio": hook_audio}, str(script["id"]))
+    return {"voice_track_id": track_id, "duration_s": audio.duration_s, "speed": speed, "hooks_read": len(hook_audio),
+            "timed_words": timed}

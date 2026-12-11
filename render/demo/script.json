@@ -1,0 +1,17 @@
+{
+  "product": "Fernlight Trail Flask",
+  "is_demo": true,
+  "target_s": 25,
+  "shots": [
+    {"beat": "hook", "line": "Is your water bottle warm by lunchtime again?",
+     "shot": "Presenter to camera, close crop, holding up a bottle and looking unimpressed."},
+    {"beat": "situation", "line": "You fill it at seven, pack your bag, and by noon the ice is gone. Every hike, every commute, the same lukewarm sip.",
+     "shot": "Presenter at a desk at midday, bag open, sighing at a lukewarm bottle."},
+    {"beat": "point", "line": "The Fernlight Trail Flask keeps drinks cold for twenty four hours.",
+     "shot": "Close shot of the Trail Flask, product flask on the counter."},
+    {"beat": "point", "line": "The lid goes straight in the dishwasher, and it fits standard cup holders.",
+     "shot": "Lid in a dishwasher rack, then the flask sliding into a cup holder."},
+    {"beat": "cta", "line": "Open the link on screen to see the full details of the Trail Flask, then decide for yourself.",
+     "shot": "Flask centred, link sticker bottom right."}
+  ]
+}

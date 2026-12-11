@@ -1,0 +1,132 @@
+name: pipeline-smoke
+
+# Two jobs.
+# smoke: trends then scripts on the REAL Gemini brain for a fictional demo brand (free tier, about 16 calls).
+#   It runs only when someone asks for it: the "Run workflow" button (workflow_dispatch, needs this file on the default
+#   branch), or a push that changes ci/smoke-trigger.txt. Ordinary pushes do NOT run it, so they burn no LLM calls.
+#   The Gemini probe step inside it runs only on workflow_dispatch or when ci/probe-trigger.txt changes.
+# trends-daily: a daily scheduled scan into the LIVE database for every real profile (seed library, or live sources
+#   whose keys exist). No LLM call.
+#   GitHub only runs `schedule:` from the default branch.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/smoke-trigger.txt"
+      - "ci/probe-trigger.txt"
+  schedule:
+    - cron: "23 4 * * *"   # daily, 04:23 UTC (off-peak)
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pipeline-smoke-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hookyard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hookyard
+      PGPASSWORD: postgres
+      GITHUB_TOKEN: ${{ github.token }}
+      HOOKYARD_GEMINI_MODEL: ${{ vars.HOOKYARD_GEMINI_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "psycopg[binary]>=3.1"
+      - name: Apply migrations
+        run: for f in db/migrations/*.sql; do psql -h localhost -U postgres -d hookyard -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Decide whether to probe
+        id: plan
+        run: |
+          probe=false
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then probe=true; fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && git diff --name-only "${{ github.event.before }}" "$GITHUB_SHA" 2>/dev/null | grep -qx 'ci/probe-trigger.txt'; then probe=true; fi
+          echo "probe=$probe" >> "$GITHUB_OUTPUT"
+          echo "probe: $probe"
+      - name: Probe Gemini (3 tiny calls at most; nothing secret is written)
+        if: steps.plan.outputs.probe == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python ci/gemini_probe.py probe.json
+        continue-on-error: true
+      - name: Publish probe
+        if: steps.plan.outputs.probe == 'true' && always()
+        run: |
+          test -f probe.json || echo '{"ok": false, "error": "probe_script_crashed"}' > probe.json
+          ci/push_status.sh status/gemini-probe.json probe.json
+      - name: Choose the model
+        run: |
+          m=""
+          if [ -f probe.json.model ]; then
+            m="$(cat probe.json.model)"
+            [ -n "$m" ] || echo "NO_WORKING_MODEL=1" >> "$GITHUB_ENV"
+          else
+            # no probe this time: reuse the model the last probe found, else the repo default
+            git fetch -q origin ci-status 2>/dev/null && m="$(git show origin/ci-status:status/gemini-probe.json 2>/dev/null | python -c 'import json,sys; print(json.load(sys.stdin).get("working_model") or "")' 2>/dev/null || true)"
+          fi
+          if [ -n "$m" ]; then echo "HOOKYARD_GEMINI_MODEL=$m" >> "$GITHUB_ENV"; fi
+          echo "model: ${m:-repo default}"
+      - name: Run pipeline (trends, scripts, reviewer check) on the real brain
+        if: env.NO_WORKING_MODEL != '1'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          META_AD_LIBRARY_TOKEN: ${{ secrets.META_AD_LIBRARY_TOKEN }}
+          HOOKYARD_BRAIN: gemini
+          HOOKYARD_TRENDS: auto
+          HOOKYARD_SANDBOX: "1"
+        run: python ci/pipeline_smoke.py smoke.json sample.json
+        continue-on-error: true
+      - name: Publish results
+        if: always()
+        run: |
+          test -f smoke.json || echo '{"ok": false, "error_classes": ["no_working_gemini_model_or_smoke_crashed"]}' > smoke.json
+          test -f sample.json || echo '{"is_demo": true}' > sample.json
+          ci/push_status.sh status/pipeline-smoke.json smoke.json
+          ci/push_status.sh status/pipeline-sample.json sample.json
+
+  trends-daily:
+    # Writes to the LIVE database through the DATABASE_URL secret (it used to fill a throwaway service container).
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "psycopg[binary]>=3.1"
+      - name: Scan trends for every real profile (seed library, plus live sources whose keys exist)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          META_AD_LIBRARY_TOKEN: ${{ secrets.META_AD_LIBRARY_TOKEN }}
+          HOOKYARD_BRAIN: stub
+          HOOKYARD_TRENDS: auto
+          HOOKYARD_SANDBOX: "1"
+        run: python ci/pipeline_smoke.py --trends-live trends.json
+        continue-on-error: true
+      - name: Publish
+        if: always()
+        run: |
+          test -f trends.json || echo '{"ok": false, "error_classes": ["trends_scan_crashed"]}' > trends.json
+          ci/push_status.sh status/trends-daily.json trends.json

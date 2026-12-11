@@ -1,0 +1,1 @@
+{"mode": "real", "redo_from": "variants", "budget_gpu_s": 60, "film_cached_only": true, "owner_decides": true, "prior_batches": [{"seconds": 4598.1, "clips": 8, "done": 7, "note": "run 48620620331: stopped by its 4600 s budget with 7 of 8 clips filmed and stored"}], "nonce": 8}

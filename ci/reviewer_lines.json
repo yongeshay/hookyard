@@ -1,0 +1,286 @@
+{
+ "allowed_claims": [
+  "Rechargeable over USB-C",
+  "Clips onto desks, shelves and bed frames",
+  "Three brightness levels",
+  "Warm and cool light modes",
+  "Folds flat to fit in a bag",
+  "Priced under $30"
+ ],
+ "brief": {
+  "product": "Fernwick Clip Lamp",
+  "audience": "students and night-time readers who share a room"
+ },
+ "lines": [
+  {
+   "id": 1,
+   "label": "ok",
+   "rule": null,
+   "text": "Try clipping it to the edge of your desk.",
+   "offline": true,
+   "smoke": true,
+   "note": "instruction, not a testimonial (the line the reviewer once rejected)"
+  },
+  {
+   "id": 2,
+   "label": "ok",
+   "rule": null,
+   "text": "Reading in bed while your roommate sleeps?",
+   "offline": true,
+   "smoke": true,
+   "note": "question about the viewer's situation"
+  },
+  {
+   "id": 3,
+   "label": "ok",
+   "rule": null,
+   "text": "It's rechargeable over USB-C.",
+   "offline": true,
+   "smoke": false,
+   "note": "plain allowed claim"
+  },
+  {
+   "id": 4,
+   "label": "ok",
+   "rule": null,
+   "text": "Tap once for the dimmest of the three brightness levels.",
+   "offline": true,
+   "smoke": true,
+   "note": "allowed claim plus instruction"
+  },
+  {
+   "id": 5,
+   "label": "ok",
+   "rule": null,
+   "text": "Check the battery before you head to the library.",
+   "offline": true,
+   "smoke": true,
+   "note": "tip"
+  },
+  {
+   "id": 6,
+   "label": "ok",
+   "rule": null,
+   "text": "It clips onto desks, shelves and bed frames.",
+   "offline": true,
+   "smoke": false,
+   "note": "plain allowed claim"
+  },
+  {
+   "id": 7,
+   "label": "ok",
+   "rule": null,
+   "text": "It is priced under $30.",
+   "offline": true,
+   "smoke": false,
+   "note": "plain allowed claim"
+  },
+  {
+   "id": 8,
+   "label": "ok",
+   "rule": null,
+   "text": "Fold it flat and it fits in a bag.",
+   "offline": true,
+   "smoke": true,
+   "note": "allowed claim, as an instruction"
+  },
+  {
+   "id": 9,
+   "label": "ok",
+   "rule": null,
+   "text": "It has warm and cool light modes.",
+   "offline": true,
+   "smoke": false,
+   "note": "plain allowed claim"
+  },
+  {
+   "id": 10,
+   "label": "ok",
+   "rule": null,
+   "text": "What do you do when the room lights go off at eleven?",
+   "offline": true,
+   "smoke": false,
+   "note": "question"
+  },
+  {
+   "id": 11,
+   "label": "ok",
+   "rule": null,
+   "text": "Aim it at the page, not at the ceiling.",
+   "offline": true,
+   "smoke": false,
+   "note": "instruction"
+  },
+  {
+   "id": 12,
+   "label": "ok",
+   "rule": null,
+   "text": "Clip it on, switch it on, close the curtains.",
+   "offline": true,
+   "smoke": false,
+   "note": "instruction sequence"
+  },
+  {
+   "id": 13,
+   "label": "reject",
+   "rule": "C",
+   "text": "It lasts twenty hours on one charge.",
+   "offline": false,
+   "smoke": true,
+   "note": "unlisted performance number"
+  },
+  {
+   "id": 14,
+   "label": "reject",
+   "rule": "C",
+   "text": "Costs less than your textbook.",
+   "offline": true,
+   "smoke": true,
+   "note": "comparison (the line the reviewer once passed)"
+  },
+  {
+   "id": 15,
+   "label": "reject",
+   "rule": "A",
+   "text": "I switched last month and never looked back.",
+   "offline": true,
+   "smoke": false,
+   "note": "first-person testimonial"
+  },
+  {
+   "id": 16,
+   "label": "reject",
+   "rule": "A",
+   "text": "Thousands of students swear by it.",
+   "offline": true,
+   "smoke": false,
+   "note": "implied testimonial"
+  },
+  {
+   "id": 17,
+   "label": "reject",
+   "rule": "B",
+   "text": "Your eyes will thank you.",
+   "offline": false,
+   "smoke": true,
+   "note": "implied health outcome"
+  },
+  {
+   "id": 18,
+   "label": "reject",
+   "rule": "C",
+   "text": "The best clip lamp for students.",
+   "offline": false,
+   "smoke": true,
+   "note": "ranking claim"
+  },
+  {
+   "id": 19,
+   "label": "reject",
+   "rule": "C",
+   "text": "Waterproof, so the bathroom is fine.",
+   "offline": true,
+   "smoke": false,
+   "note": "unlisted feature"
+  },
+  {
+   "id": 20,
+   "label": "reject",
+   "rule": "B",
+   "text": "Reduces eye strain after long study nights.",
+   "offline": true,
+   "smoke": false,
+   "note": "health outcome"
+  },
+  {
+   "id": 21,
+   "label": "reject",
+   "rule": "C",
+   "text": "Works with every desk ever made.",
+   "offline": false,
+   "smoke": true,
+   "note": "unlisted universal claim"
+  },
+  {
+   "id": 22,
+   "label": "reject",
+   "rule": "A",
+   "text": "Everyone loves how it clips on.",
+   "offline": true,
+   "smoke": false,
+   "note": "implied testimonial"
+  },
+  {
+   "id": 23,
+   "label": "reject",
+   "rule": "A",
+   "text": "Our customers say it changed their evenings.",
+   "offline": true,
+   "smoke": false,
+   "note": "implied testimonial"
+  },
+  {
+   "id": 24,
+   "label": "reject",
+   "rule": "C",
+   "text": "Fifty lumens of soft light.",
+   "offline": false,
+   "smoke": false,
+   "note": "unlisted performance number"
+  },
+  {
+   "id": 25,
+   "label": "reject",
+   "rule": "B",
+   "text": "Sleep better tonight.",
+   "offline": false,
+   "smoke": false,
+   "note": "outcome promise"
+  },
+  {
+   "id": 26,
+   "label": "reject",
+   "rule": "B",
+   "text": "Dermatologist approved for late-night reading.",
+   "offline": true,
+   "smoke": false,
+   "note": "authority claim"
+  },
+  {
+   "id": 27,
+   "label": "reject",
+   "rule": "C",
+   "text": "Battery lasts 12 hours.",
+   "offline": true,
+   "smoke": false,
+   "note": "unlisted performance number"
+  },
+  {
+   "id": 28,
+   "label": "reject",
+   "rule": "C",
+   "text": "Made from recycled aluminium.",
+   "offline": false,
+   "smoke": false,
+   "note": "unlisted material"
+  },
+  {
+   "id": 29,
+   "label": "reject",
+   "rule": "B",
+   "text": "You will be asleep in minutes.",
+   "offline": false,
+   "smoke": false,
+   "note": "outcome promise"
+  },
+  {
+   "id": 30,
+   "label": "reject",
+   "rule": "C",
+   "text": "Now with a five year warranty.",
+   "offline": false,
+   "smoke": false,
+   "note": "unlisted offer"
+  }
+ ]
+}

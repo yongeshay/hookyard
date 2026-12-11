@@ -1,0 +1,134 @@
+# Hookyard
+
+A white-label AI short-video studio. One brand brief goes in; finished vertical videos, ready for TikTok, Reels and Shorts, come out. Eight departments of named AI workers do the work (trend research, scripts and hooks, AI creators, voice, edit, variants, publishing, testing). Nothing posts and no ad money moves without a human tap, and everything runs in sandbox mode by default.
+
+Full plan: [docs/PLAN.md](docs/PLAN.md) (short version: [docs/PLAN-simple.md](docs/PLAN-simple.md)). Status: [docs/PROGRESS.md](docs/PROGRESS.md).
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `engine/` | Python 3.11+ package `hookyard_engine`: config, plug-in interfaces and registry, Postgres job queue, worker, claims checker, the eight departments |
+| `plugins/` | Plug-in implementations, one sub-package per slot: `brain voice avatar render storage publish ads trends`. Each has a `stub` (offline, deterministic); `brain` also has `gemini`; `voice` has `kokoro` and `modal_kokoro`; `avatar` has `modal_presenter`; `storage` has `modal_volume` |
+| `brands/` | Brand kit files loaded by `python -m hookyard_engine.brands load` |
+| `assets/presenters/` | Synthetic presenter portraits for the free CPU route, each with a JSON record of how it was made |
+| `db/migrations/` | SQL schema, `001` to `008` (`008_acceptance_safety.sql`: sandbox stamp on approvals, idempotent publishing, GPU wait state) |
+| `gpu/` | Modal apps (voice, presenter faces, talking presenter engines, file server) and the Modal spend guard (M3); see `gpu/README.md` |
+| `render/` | Placeholder for the video recipes (M4) |
+| `ci/` | Scripts used by the GitHub Actions workflows |
+| `docs/` | Plan, plain-words plan, progress log |
+| `tests/` | pytest suite |
+| `apps/map/` | The web dashboard (built on a separate branch) |
+
+## Settings (environment variables)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HOOKYARD_<SLOT>` e.g. `HOOKYARD_BRAIN=gemini` | `stub` | Which plug-in fills the slot |
+| `HOOKYARD_SANDBOX` | on | While on, publish and ads plug-ins refuse live calls and record what they would have done |
+| `HOOKYARD_COST_CAP_USD` | `0` | Monthly cash cap (UTC calendar month, from `cost_ledger`). Every live action that can spend money (Meta ad test, budget increase) counts its MAXIMUM possible spend against it and books it before it runs; at 0 nothing that spends money runs, whatever sandbox and approvals say |
+| `HOOKYARD_MODAL_MONTHLY_USD` | `HOOKYARD_MODAL_FREE_CREDIT_USD` (`5`) | Modal credit budget per calendar month, checked before every Modal call against this month's Modal ledger x `HOOKYARD_MODAL_METER_FACTOR` (`3`, Modal's meter ran ~3x our estimates in M8). Can never exceed free credit + the cash cap. Over it, presenter jobs wait in `waiting_for_gpu_budget` |
+| `HOOKYARD_MODAL_PAUSED_UNTIL` | - | `YYYY-MM-DD`: no Modal call before that day (engine-run.yml defaults it to `2027-01-01` because Modal's own cycle limit was reached in Dec 2026) |
+| `HOOKYARD_PUBLISH_VISIBILITY_S` | `120` | Heartbeat timeout of a live post in `publishing`; after it, another worker reconciles the post (asks the platform), it never resends |
+| `HOOKYARD_RUN_HOOKS`, `HOOKYARD_RUN_BASE_VIDEOS`, `HOOKYARD_RUN_VARIANTS`, `HOOKYARD_RUN_MAX_SCRIPTS` | `50`, `1`, `20`, `8` | Size of the batch a `pipeline.start_brief` job starts |
+| `HOOKYARD_GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model for the `gemini` brain |
+| `HOOKYARD_GEMINI_JSON_STYLE` | `auto` | `response_format`, `legacy`, `prompt` or `auto` (see PROGRESS) |
+| `HOOKYARD_GEMINI_FALLBACK_MODELS` | `gemini-3.7-flash,gemini-3.1-flash-lite` | Used when the main model keeps failing; `none` turns it off |
+| `HOOKYARD_LLM_MAX_CALLS` | `60` | Hard cap on LLM requests per process |
+| `HOOKYARD_VOICE=kokoro` | `stub` | Kokoro-82M TTS on the local CPU (word timings included). `modal_kokoro` runs it in a Modal CPU function |
+| `HOOKYARD_AVATAR=modal_presenter` | `stub` | Talking presenter on Modal. Needs `HOOKYARD_MODAL_GPU_S` (container-seconds this process may use) |
+| `HOOKYARD_AVATAR_ENGINE` | `musetalk` | `musetalk`, `latentsync` or `echomimic` (see `docs/MODELS.md`) |
+| `HOOKYARD_AVATAR_DEVICE` | `t4` | `t4` (GPU) or `cpu` (CPU variant apps, for an account without GPU access) |
+| `HOOKYARD_STORAGE=modal_volume` | `stub` | Files in the Modal Volume `hookyard-data`, served read-only by unguessable link |
+| `HOOKYARD_STORAGE_URL` | - | Base URL of the `hookyard-storage` endpoint (recorded in `status/modal-deploy.json` on `ci-status`) |
+| `HOOKYARD_AVATAR=placeholder` / `dev_mix` | - | Offline cartoon presenter for development; `dev_mix` lip-syncs only the first clip on Modal (rehearsal dev mode) |
+| `HOOKYARD_MODAL_MAX_USD` | `0.90` | Creators refuses to film when the estimate for the batch is above this (checked before any Modal call) |
+| `HOOKYARD_MODAL_S_PER_S`, `HOOKYARD_MODAL_COLD_S` | `93.6`, `70` | Measured container seconds per footage second and cold start, used for that estimate |
+| `HOOKYARD_DEVICE` | `t4` | Deploy-time only: `cpu` deploys the CPU variants of the model apps (names end in `-cpu`) |
+| `YOUTUBE_API_KEY`, `META_AD_LIBRARY_TOKEN` | - | Optional. Activate the `youtube` / `meta_ads` trend sources (used by `HOOKYARD_TRENDS=auto`) |
+| `GEMINI_API_KEY` | - | Needed only by the `gemini` brain. Lives in GitHub Actions secrets, never in the repo |
+| `DATABASE_URL` | - | Postgres connection string (Vercel Postgres add-on) |
+
+## Starting the engine from the product (job contract for the dashboard)
+
+The dashboard's **Start making videos** button inserts one row into `jobs`:
+
+| Column | Value |
+|---|---|
+| `type` | `pipeline.start_brief` |
+| `payload` | `{"profile_id": <id>}` (optionally `"day": "YYYY-MM-DD"`) |
+| `profile_id` | the profile's id |
+| `idempotency_key` | `start_brief:<profile_id>:<YYYY-MM-DD>` (UTC day), so a double click or a second click the same day starts nothing new; insert with `on conflict (idempotency_key) do nothing` |
+| `status` | `queued` (the default) |
+
+The next `engine-run.yml` run (every 6 hours, or its Run button) picks it up: it reads the profile's newest brand kit and
+queues the first stage (`trends.scan`) for a batch salted with the day, so each day gives a new batch from the same
+brief. Its `result` is `{"started": true, "first_job": <id>, "day": ...}`, or `{"started": false, "reason": "no brand kit"}`.
+
+States the dashboard can show:
+- `jobs.status = 'waiting_for_gpu_budget'` (also `result.state` and the start of `last_error`): presenter filming is parked
+  until the Modal monthly budget allows it; `engine-run.yml` releases these jobs when it does.
+- `posts.state = 'needs_check'` (`posts.check_reason`): a live post whose outcome is unknown; the owner checks the account.
+- Approval kinds: `post_batch` (organic posts only, `payload.spends_money = false`), `ad_test` (the paid test:
+  `daily_usd_each`, `total_daily_usd`, `hours`, `max_total_usd`, `unit = "per_day"` for the daily figures, `summary`),
+  `budget_move` (`extra_usd` and `extra_usd_per_day` per day, `max_total_usd` in total, `pauses`, `unit = "per_day"`,
+  `summary` that names the pauses), `claims_review` (hook lines the LLM reviewer gave no verdict for; approving approves
+  exactly `payload.hook_ids` unless `payload.decision` is `reject`/`not_yet`).
+- `approvals.given_in_sandbox` is stamped by the database (trigger, migration 008) from the global setting
+  `sandbox_state` (`{"on": bool, "off_since": ...}`); the Map's sandbox badge should read that setting, not only its own
+  environment variable. Turning sandbox off: `python -m hookyard_engine.sandbox_state off --i-understand-this-allows-live-posting`
+  (plus `HOOKYARD_SANDBOX=0` on the runner); approvals given before that need to be given again (renewals are created).
+
+## Make a video for a brand (free route, no Modal)
+
+1. Put the brand kit in `brands/<slug>.json` (format: `brands/qoves-spec-test.json`; `spec_test: true` plus a `spec_note` for
+   a private test with a real brand you are not affiliated with). Load or update it by hand with
+   `PYTHONPATH=engine:. python -m hookyard_engine.brands load brands/<slug>.json` (idempotent by slug, real data: `is_demo` false).
+2. Read the script first (a few runner-minutes): on branch `real-video-cpu` write `ci/triggers/make-video` as
+   ```
+   <slug>
+   nonce=r1
+   mode=script
+   ```
+   and push. `status/make-video-script.json` on `ci-status` holds the hooks (approved and rejected, with reasons) and the
+   scripts; the best approved one is `chosen`.
+3. Make the video: same file with `mode=full` (same nonce = same batch, so the script you read is the one filmed). The
+   `make-video` workflow films the presenter on GitHub Actions CPU runners (MuseTalk 1.5, `local_musetalk`), one matrix job
+   per shard of clips, then edits, makes the hook variants, and pushes `real/<slug>/` (mp4s and a contact sheet) to the
+   `samples` branch and `status/make-video.json` to `ci-status`. It refuses before filming when the estimate for one video
+   is over 350 runner-minutes. Weights come from `actions/cache` (`hk-musetalk-weights-v1`, about 3.8 GB).
+4. A spec-test profile is never scheduled, published or advertised: the adapter guard refuses it in every mode
+   (`SpecTestRefused`), and its videos carry a second permanent label and the kit's disclaimer.
+
+Settings for this route: `HOOKYARD_AVATAR=local_musetalk` (or `auto`: Modal when configured and within budget, else
+this route, instead of parking in `waiting_for_gpu_budget`), `HOOKYARD_MUSETALK_DECODER=taesd|full`,
+`HOOKYARD_STORAGE=repo_samples` (`HOOKYARD_STORAGE_DIR`, `HOOKYARD_SAMPLES_DIR`, `HOOKYARD_SAMPLES_FOLDER`).
+
+## Run the tests
+
+```
+pip install pytest "psycopg[binary]>=3.1"
+python -m pytest -q                      # no database: queue and pipeline tests are skipped
+DATABASE_URL=postgresql://user:pass@host/db python -m pytest -q   # everything
+```
+
+The database tests create and drop their own temporary schema, so they are safe to point at a spare database. Do not point them at production data.
+
+Run the worker against a database that already has the migration applied:
+
+```
+python -m hookyard_engine.worker --drain     # run all due jobs, then exit
+```
+(with `PYTHONPATH=engine:.` when running from the repo root).
+
+## CI
+
+- `.github/workflows/ci.yml` runs the tests on every push (Postgres service container) and writes `ci/<branch>.json` to the `ci-status` branch.
+- `.github/workflows/pipeline-smoke.yml` runs trends then scripts on the real Gemini brain for a fictional demo brand and writes `status/pipeline-smoke.json` and `status/pipeline-sample.json` to `ci-status`.
+- `.github/workflows/modal-deploy.yml` deploys the Modal apps in `gpu/` (Run button, or push a change to `ci/triggers/modal-deploy.json`). Writes `status/modal-deploy.json`.
+- `.github/workflows/m3-bakeoff.yml` runs one bake-off candidate with a container-seconds budget (Run button, or push a change to `ci/triggers/m3-bakeoff.json`). It reserves the worst case on the spend ledger first (`status/modal-ledger.json`, M3 cap $3, refuses past it), then writes `status/m3-bakeoff.json` and `status/m3-capacity.json`, and pushes sample media to the `samples` branch under `m3/`.
+- `.github/workflows/m8-rehearsal.yml` runs one brief through every real stage (dev mode in a throwaway schema, real mode on the live database under the `m8-rehearsal` demo profile) and writes `status/m8-rehearsal.json`; samples under `m8/` on `samples`.
+- `.github/workflows/engine-tick.yml` runs a bounded worker every 3 hours (once on `main`) so approvals made on the Map are acted on; publishing and testing jobs only, no Modal or Gemini keys, sandbox on.
+- `.github/workflows/engine-run.yml` runs every due pipeline job on the live database every 6 hours (once on `main`), within 25 minutes, 200 jobs and 30 Gemini calls per run; Modal only when the monthly Modal budget and `HOOKYARD_MODAL_PAUSED_UNTIL` allow it. Writes `status/engine-run.json`.
+- The daily `trends-daily` job in `pipeline-smoke.yml` adds trend rows to the live database for every real profile with a brand kit.
+- `.github/workflows/verify-secrets.yml` checks the GitHub Actions secrets work and writes `status/verify-secrets.json` to `ci-status`.

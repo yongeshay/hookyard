@@ -1,0 +1,74 @@
+name: m6-sandbox
+
+# M6 Publishing + Testing, engine side, in sandbox. Runs when someone asks: the "Run workflow" button (needs this file on the
+# default branch) or a push that changes ci/triggers/m6-sandbox. Ordinary pushes do not run it (ci.yml runs the unit tests).
+# What it does: Postgres service, migrations, a fictional demo profile with 6 base videos of 20 variant rows each (metadata only,
+# nothing rendered), schedule and release posts in sandbox, a simulated 48 hour hook test, winner picking, a budget proposal,
+# a recorded approval and a re-run. It publishes status/m6-sandbox.json to branch ci-status.
+# No secrets are used, no platform account exists, nothing is posted and nothing is spent: sandbox is forced on in the script.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/triggers/m6-sandbox"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: m6-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hookyard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hookyard
+      PGPASSWORD: postgres
+      GITHUB_TOKEN: ${{ github.token }}
+      HOOKYARD_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python packages
+        run: pip install --quiet pytest "psycopg[binary]>=3.1"
+      - name: Apply migrations
+        run: for f in db/migrations/*.sql; do psql -h localhost -U postgres -d hookyard -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Tests (M6 unit and database tests on fakes)
+        id: tests
+        continue-on-error: true
+        run: python -m pytest -q --junitxml=junit.xml tests/test_platforms_unit.py tests/test_publish_db.py tests/test_pipeline.py
+      - name: Sandbox run (schedule, publish, simulated test, winners, budget proposal, approval, re-run)
+        id: run
+        continue-on-error: true
+        run: python ci/m6_sandbox.py out-status.json
+      - name: Publish status
+        if: always()
+        run: |
+          test -f out-status.json || echo '{"ok": false, "error_classes": ["sandbox_script_crashed"]}' > out-status.json
+          python ci/summarize_junit.py junit.xml "$GITHUB_REF_NAME" "$GITHUB_SHA" tests.json || echo '{}' > tests.json
+          python - <<'PY'
+          import json, os
+          s = json.load(open("out-status.json"))
+          s["tests"] = json.load(open("tests.json"))
+          s["tests_outcome"] = "${{ steps.tests.outcome }}"
+          s["run_outcome"] = "${{ steps.run.outcome }}"
+          s["github"] = {"sha": os.environ["GITHUB_SHA"], "ref": os.environ["GITHUB_REF_NAME"], "run_id": os.environ["GITHUB_RUN_ID"]}
+          json.dump(s, open("out-status.json", "w"), indent=1)
+          PY
+          ci/push_status.sh status/m6-sandbox.json out-status.json
+      - name: Fail if the run or the tests failed
+        if: steps.run.outcome == 'failure' || steps.tests.outcome == 'failure'
+        run: exit 1

@@ -1,0 +1,209 @@
+name: m8-rehearsal
+
+# M8: one brief through every real stage (small on purpose; see ci/m8_rehearsal.py).
+# Runs on the Run button or a push that changes ci/triggers/m8-rehearsal.json: {"mode": "dev"|"real", "redo_from": "", "nonce": N}
+#   dev   throwaway schema in a service Postgres, stub brain, only the first 3 s clip lip-synced on Modal (a few cents)
+#   real  the live database (DATABASE_URL secret) under a new demo profile `m8-rehearsal`, Gemini brain, real presenter
+#         footage for 1 base video and 3 alternative hooks on Modal CPU (estimate checked against $0.90 before filming)
+# Modal spend is reserved on the ledger first (status/modal-ledger.json; whole-build cap $3, M8 sub-cap $1.50) and settled
+# to the measured cost after. Results: status/m8-rehearsal.json (real) or status/m8-rehearsal-dev.json (dev) on ci-status;
+# base video, variants and a contact sheet under m8/ on the samples branch. Sandbox is always on.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dev or real"
+        default: "dev"
+      redo_from:
+        description: "real only: remake from edit | variants | publishing (filmed clips are reused)"
+        default: ""
+  push:
+    branches: [m8-integration]      # a merge into dev or main must not start a paid run
+    paths: ["ci/triggers/m8-rehearsal.json"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: modal-ledger
+  cancel-in-progress: false
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hookyard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      HK_TOOLS: /home/runner/hk-tools
+      HOOKYARD_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parameters
+        id: p
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            printf '{"mode":"%s","redo_from":"%s"}' "${{ inputs.mode }}" "${{ inputs.redo_from }}" > params.json
+          else cp ci/triggers/m8-rehearsal.json params.json; fi
+          python - <<'PY'
+          import json, os
+          p = json.load(open("params.json"))
+          mode = str(p.get("mode", "dev")); assert mode in ("dev", "real"), "mode must be dev or real"
+          redo = str(p.get("redo_from") or ""); assert redo in ("", "edit", "variants", "publishing"), "bad redo_from"
+          if mode == "dev": redo = ""
+          # container-seconds this run may use on the lip-sync class (hard stop in code); dev films one 3 s clip
+          budget = {"dev": 900, "real": 4600}[mode]
+          if p.get("budget_gpu_s") is not None:           # a resumed run only films what is missing: a smaller budget
+              budget = int(p["budget_gpu_s"]); assert 0 < budget <= 4600, "budget_gpu_s must be 1..4600"
+          prior = p.get("prior_batches") or []            # earlier interrupted batches (from their cost_ledger rows)
+          assert isinstance(prior, list) and all(isinstance(b.get("seconds"), (int, float)) for b in prior)
+          json.dump(prior, open("prior.json", "w"))
+          cached_only = "1" if p.get("film_cached_only") else "0"   # no Modal filming: use clips already in storage
+          owner = "--owner-decides" if p.get("owner_decides") else ""  # leave the post batch pending for the owner
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"mode={mode}\nredo={redo}\nbudget={budget}\ncached_only={cached_only}\nowner={owner}\n")
+          PY
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core espeak-ng > /dev/null
+      - name: Python packages
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet modal==1.7.0 kokoro==0.9.4 soundfile mediapipe==0.10.18 opencv-python-headless pillow numpy \
+            "psycopg[binary]>=3.1" \
+            "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+      - name: Restore whisper.cpp build and model
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp (cold cache only)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Read ledger, measured speed and storage URL from ci-status
+        run: |
+          git fetch --quiet origin "+refs/heads/ci-status:refs/remotes/origin/ci-status" || true
+          git show origin/ci-status:status/modal-ledger.json > ledger.json 2>/dev/null || echo "" > ledger.json
+          git show origin/ci-status:status/m3-bakeoff.json > bakeoff.json 2>/dev/null || echo "{}" > bakeoff.json
+          git show origin/ci-status:status/modal-deploy.json > deploy.json 2>/dev/null || echo "{}" > deploy.json
+          git show origin/ci-status:status/m3-capacity.json > m3cap.json 2>/dev/null || echo "{}" > m3cap.json
+          python ci/modal_ledger.py show ledger.json
+          python - <<'PY'
+          import json, os
+          b = json.load(open("bakeoff.json")).get("candidates", {}).get("musetalk@cpu", {})
+          d = json.load(open("deploy.json")).get("apps", {}).get("storage", {})
+          with open(os.environ["GITHUB_ENV"], "a") as fh:
+              fh.write(f"HOOKYARD_MODAL_S_PER_S={b.get('gpu_s_per_s_warm', 93.6)}\n")
+              fh.write(f"HOOKYARD_MODAL_COLD_S={b.get('cold_start_s', 70)}\n")
+              if d.get("url"):
+                  fh.write(f"HOOKYARD_STORAGE_URL={d['url']}\n")
+          PY
+      - name: Reserve the worst case (refuses past the $3 build cap or the $1.50 M8 cap)
+        id: reserve
+        run: |
+          set +e
+          python ci/modal_ledger.py reserve ledger.json ledger.json entry.json --workflow m8-rehearsal \
+            --candidate "rehearsal:${{ steps.p.outputs.mode }}" --gpu "" --budget-gpu-s "${{ steps.p.outputs.budget }}" \
+            --cores 8 --mem-gib 24 --milestone m8
+          code=$?
+          if [ $code -eq 3 ]; then echo "refused=yes" >> "$GITHUB_OUTPUT"; cat entry.json; exit 0; fi
+          [ $code -eq 0 ] || exit $code
+          ci/push_status.sh status/modal-ledger.json ledger.json
+      - name: Run the rehearsal
+        id: run
+        if: steps.reserve.outputs.refused != 'yes'
+        continue-on-error: true
+        env:
+          REAL_DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ steps.p.outputs.mode == 'real' && secrets.GEMINI_API_KEY || '' }}
+          HOOKYARD_GEMINI_MODEL: ${{ vars.HOOKYARD_GEMINI_MODEL }}
+          HOOKYARD_LLM_MAX_CALLS: "45"
+          HOOKYARD_VOICE: kokoro
+          HOOKYARD_RENDER: ffmpeg
+          HOOKYARD_STORAGE: modal_volume
+          HOOKYARD_AVATAR_ENGINE: musetalk
+          HOOKYARD_AVATAR_DEVICE: cpu
+          HOOKYARD_MODAL_GPU_S: ${{ steps.p.outputs.budget }}
+          HOOKYARD_MODAL_MAX_USD: "0.90"
+          HOOKYARD_COST_CAP_USD: "0"
+        run: |
+          export HOOKYARD_WHISPER_CLI="$HK_TOOLS/whisper.cpp/build/bin/whisper-cli" HOOKYARD_WHISPER_MODEL="$HK_TOOLS/whisper.cpp/models/ggml-base.bin"
+          if [ "${{ steps.p.outputs.mode }}" = "real" ]; then
+            if [ -z "$REAL_DATABASE_URL" ]; then echo '{"ok": false, "error_classes": ["NoDatabaseSecret"]}' > status.json; exit 1; fi
+            export DATABASE_URL="$REAL_DATABASE_URL" HOOKYARD_AVATAR=modal_presenter HOOKYARD_BRAIN=gemini HOOKYARD_TRENDS=auto
+          else
+            export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/hookyard HOOKYARD_AVATAR=dev_mix HOOKYARD_BRAIN=stub HOOKYARD_TRENDS=seed
+          fi
+          unset REAL_DATABASE_URL
+          export HOOKYARD_PRIOR_BATCHES="$(cat prior.json)" HOOKYARD_FILM_CACHED_ONLY="${{ steps.p.outputs.cached_only }}"
+          redo=""
+          [ -n "${{ steps.p.outputs.redo }}" ] && redo="--redo-from ${{ steps.p.outputs.redo }}"
+          python ci/m8_rehearsal.py --mode "${{ steps.p.outputs.mode }}" --out out --status status.json --usage usage.json \
+            --capacity-out capacity.json $redo ${{ steps.p.outputs.owner }}
+      - name: Settle the ledger
+        if: always() && steps.reserve.outputs.refused != 'yes' && steps.reserve.outcome == 'success'
+        run: |
+          test -f usage.json || echo '{"calls": [], "note": "runner crashed; reservation kept as the cost"}' > usage.json
+          git fetch --quiet origin "+refs/heads/ci-status:refs/remotes/origin/ci-status" || true
+          git show origin/ci-status:status/modal-ledger.json > ledger.json 2>/dev/null || true
+          if python -c 'import json,sys; sys.exit(0 if json.load(open("usage.json"))["calls"] else 1)'; then
+            python ci/modal_ledger.py settle ledger.json ledger.json "$(python -c 'import json;print(json.load(open("entry.json"))["id"])')" usage.json
+          else
+            # nothing reached Modal: settle the reservation to zero
+            echo '{"calls": [{"gpu": null, "seconds": 0, "cores": 8, "mem_gib": 24, "what": "no Modal call"}], "note": "no Modal call made"}' > usage.json
+            python ci/modal_ledger.py settle ledger.json ledger.json "$(python -c 'import json;print(json.load(open("entry.json"))["id"])')" usage.json
+          fi
+          ci/push_status.sh status/modal-ledger.json ledger.json
+          python ci/modal_ledger.py show ledger.json | tee ledger_show.json
+      - name: Publish status
+        if: always()
+        run: |
+          test -f status.json || echo '{"ok": false, "error_classes": ["rehearsal_script_crashed"]}' > status.json
+          python - <<'PY'
+          import json, os
+          s = json.load(open("status.json"))
+          s["github"] = {"sha": os.environ["GITHUB_SHA"], "ref": os.environ["GITHUB_REF_NAME"], "run_id": os.environ["GITHUB_RUN_ID"]}
+          s["reservation_refused"] = os.path.exists("entry.json") and json.load(open("entry.json")).get("refused", False)
+          try:
+              s["ledger_after"] = json.loads(open("ledger_show.json").read())
+          except Exception:
+              pass
+          json.dump(s, open("status.json", "w"), indent=1, sort_keys=True, default=str)
+          PY
+          name=m8-rehearsal; [ "${{ steps.p.outputs.mode }}" = "dev" ] && name=m8-rehearsal-dev
+          ci/push_status.sh "status/$name.json" status.json
+          if [ -f capacity.json ]; then
+            python - <<'PY'
+          import json
+          c = json.load(open("m3cap.json")) if open("m3cap.json").read().strip() else {}
+          c["m8_measured"] = json.load(open("capacity.json"))
+          c["gpu"] = "unmeasured: the Modal account has no payment method, so no GPU function can run"
+          json.dump(c, open("m3cap.json", "w"), indent=2, sort_keys=True)
+          PY
+            ci/push_status.sh status/m3-capacity.json m3cap.json
+          fi
+      - name: Publish samples
+        if: always()
+        run: |
+          if [ -d out/samples ] && [ -n "$(ls -A out/samples 2>/dev/null)" ]; then
+            ci/push_samples.sh --replace out/samples m8
+          else echo "no samples"; fi
+      - name: Fail if the rehearsal failed
+        if: steps.run.outcome == 'failure' || steps.reserve.outputs.refused == 'yes'
+        run: exit 1

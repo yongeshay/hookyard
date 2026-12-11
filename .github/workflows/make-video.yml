@@ -1,0 +1,257 @@
+name: make-video
+
+# ONE real video for a brand, end to end through the real pipeline, on GitHub Actions CPU runners. No Modal anywhere.
+# Trigger: push a change to ci/triggers/make-video on branch real-video-cpu. The file holds the brand slug on its first
+# line, and optional key=value lines: nonce=<batch salt> (same nonce = same batch, resumable), mode=script|full
+# (script stops after the scripts, a few minutes; full films and finishes), shards=<max film jobs>, model=<Gemini model>.
+# The Run button (workflow_dispatch, slug input) works once this file is on main.
+# Results: status/make-video.json (and status/make-video-script.json in script mode) on ci-status; the mp4s and a contact
+# sheet under real/<slug>/ on samples. Rows go to the live database (DATABASE_URL secret) under a NON-demo profile.
+# A spec-test profile is never scheduled, published or advertised (hard refusal in the adapter guard).
+on:
+  push:
+    branches: [real-video-cpu]
+    paths: ["ci/triggers/make-video"]
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: "brand slug (brands/<slug>.json)"
+        required: true
+      nonce:
+        default: "1"
+      mode:
+        description: "script or full"
+        default: "full"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: make-video
+  cancel-in-progress: false
+
+env:
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  GITHUB_TOKEN: ${{ github.token }}
+  HOOKYARD_SANDBOX: "1"
+  HOOKYARD_COST_CAP_USD: "0"
+  HK_TOOLS: /home/runner/hk-tools
+  # measured on the runner by presenter-cpu.yml (bench); compute seconds per second of footage, TAESD decoder
+  HOOKYARD_LOCAL_S_PER_S: "85"
+  HOOKYARD_LOCAL_LOAD_S: "45"
+  HOOKYARD_MUSETALK_DECODER: taesd
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      matrix: ${{ steps.prep.outputs.matrix }}
+      films: ${{ steps.prep.outputs.films }}
+      reuse: ${{ steps.p.outputs.reuse }}
+      slug: ${{ steps.p.outputs.slug }}
+      mode: ${{ steps.p.outputs.mode }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Parameters
+        id: p
+        run: |
+          python3 - <<'PY'
+          import os, re
+          if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+              slug, kv = "${{ inputs.slug }}", {"nonce": "${{ inputs.nonce }}", "mode": "${{ inputs.mode }}"}
+          else:
+              lines = [l.strip() for l in open("ci/triggers/make-video") if l.strip() and not l.startswith("#")]
+              slug, kv = lines[0], dict(l.split("=", 1) for l in lines[1:] if "=" in l)
+          assert re.match(r"^[a-z0-9][a-z0-9-]{1,62}$", slug), "bad slug"
+          assert os.path.exists(f"brands/{slug}.json"), "no brand file"
+          mode = kv.get("mode", "full"); assert mode in ("script", "full")
+          nonce = re.sub(r"[^A-Za-z0-9_.-]", "", kv.get("nonce", "1"))[:40] or "1"
+          shards = str(max(1, min(8, int(kv.get("shards", "6")))))
+          model = kv.get("model", "")
+          reuse = kv.get("reuse_clips_run", "")
+          assert re.match(r"^[0-9]{0,15}$", reuse), "bad run id"
+          assert re.match(r"^[a-z0-9.-]{0,40}$", model), "bad model name"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write(f"slug={slug}\nmode={mode}\nnonce={nonce}\nshards={shards}\nmodel={model}\nreuse={reuse}\n")
+          PY
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+      - name: Python packages (Kokoro voice, Gemini brain, database)
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet kokoro==0.9.4 soundfile "numpy<2" "opencv-python-headless<4.11" pillow "psycopg[binary]>=3.1" \
+            "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+      - name: Prepare (brand kit, trends, hooks, scripts, casting, voice, film plan)
+        id: prep
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HOOKYARD_GEMINI_MODEL: ${{ steps.p.outputs.model || vars.HOOKYARD_GEMINI_MODEL }}
+          HOOKYARD_LLM_MAX_CALLS: "25"
+        run: |
+          set +e
+          python ci/make_video.py prepare --slug "${{ steps.p.outputs.slug }}" --state state --nonce "${{ steps.p.outputs.nonce }}" \
+            --mode "${{ steps.p.outputs.mode }}" --max-shards "${{ steps.p.outputs.shards }}" --matrix-out matrix.json \
+            --reuse "${{ steps.p.outputs.reuse }}"
+          code=$?
+          echo "matrix=$(cat matrix.json 2>/dev/null || echo '{"shard": []}')" >> "$GITHUB_OUTPUT"
+          films=$(python3 -c "import json;print('yes' if json.load(open('matrix.json')).get('shard') else 'no')" 2>/dev/null || echo no)
+          if [ -n "${{ steps.p.outputs.reuse }}" ]; then films=reuse; fi   # clips already filmed by that run: no film jobs
+          echo "films=$films" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+      - name: Timing
+        if: always()
+        run: |
+          mkdir -p state/timings
+          echo "{\"job\": \"prepare\", \"start\": $T0, \"end\": $(date +%s)}" > state/timings/prepare.json
+      - name: Script-mode status
+        if: always() && steps.p.outputs.mode == 'script'
+        run: |
+          test -f state/plan/prepare.json && ci/push_status.sh status/make-video-script.json state/plan/prepare.json || true
+      - name: Status when stopped here
+        if: failure() && steps.p.outputs.mode == 'full'
+        run: |
+          test -f state/plan/prepare.json && ci/push_status.sh status/make-video.json state/plan/prepare.json || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: state
+          path: state
+          include-hidden-files: true
+          retention-days: 3
+
+  film:
+    needs: prepare
+    if: needs.prepare.outputs.mode == 'full' && needs.prepare.outputs.films == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Machine
+        run: nproc; free -g; lscpu | grep -E "Model name" || true
+      - name: System packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Python packages (MuseTalk on CPU)
+        run: ci/install_presenter_cpu.sh
+      - name: Restore MuseTalk weights
+        uses: actions/cache@v4
+        with:
+          path: ~/hk-models/musetalk
+          key: hk-musetalk-weights-v1
+          restore-keys: hk-musetalk-weights-
+      - name: Weights and code (downloads only what the cache lacks)
+        run: |
+          python - <<'PY'
+          import json, sys
+          sys.path.insert(0, ".")
+          from gpu.musetalk_local import default_paths, ensure_repo, ensure_weights
+          repo, w = default_paths(); print(json.dumps(ensure_weights(w))); ensure_repo(repo)
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: state
+          path: state
+      - name: Film shard ${{ matrix.shard }}
+        run: python ci/make_video.py film --state state --shard "${{ matrix.shard }}" --out "clips"
+      - name: Timing
+        if: always()
+        run: |
+          mkdir -p clips
+          echo "{\"job\": \"film-${{ matrix.shard }}\", \"start\": $T0, \"end\": $(date +%s)}" > "clips/timing-film-${{ matrix.shard }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clips-${{ matrix.shard }}
+          path: clips
+          retention-days: 3
+
+  finish:
+    needs: [prepare, film]
+    if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.mode == 'full' && (needs.film.result == 'success' || (needs.film.result == 'skipped' && needs.prepare.outputs.films != 'yes'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+      - name: Python packages (media, face boxes, database)
+        run: pip install --quiet "numpy<2" "opencv-python-headless<4.11" "mediapipe==0.10.18" soundfile pillow "psycopg[binary]>=3.1"
+      - name: Restore whisper.cpp build and model
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp (cold cache only)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: state
+          path: state
+      - uses: actions/download-artifact@v4
+        if: needs.prepare.outputs.reuse == ''
+        with:
+          pattern: clips-*
+          path: clips
+      - name: Clips filmed by an earlier run (reuse_clips_run=<run id>; artifacts are kept 3 days)
+        if: needs.prepare.outputs.reuse != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: clips-*
+          path: clips
+          run-id: ${{ needs.prepare.outputs.reuse }}
+          github-token: ${{ github.token }}
+      - name: Finish (store clips, edit, variants, storage, rows, report)
+        id: finish
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          export HOOKYARD_WHISPER_CLI="$HK_TOOLS/whisper.cpp/build/bin/whisper-cli" HOOKYARD_WHISPER_MODEL="$HK_TOOLS/whisper.cpp/models/ggml-base.bin"
+          mkdir -p timings
+          cp state/timings/*.json timings/ 2>/dev/null || true
+          find clips -name 'timing-*.json' -exec cp {} timings/ \;
+          echo "{\"job\": \"finish\", \"start\": $T0}" > timings/finish.json   # end = when the report is written
+          python ci/make_video.py finish --state state --clips clips --status make-video.json --timings timings
+      - name: Publish status
+        if: always()
+        run: |
+          test -f make-video.json || echo '{"ok": false, "error_classes": ["finish_crashed"]}' > make-video.json
+          python3 - <<'PY'
+          import json, os
+          s = json.load(open("make-video.json"))
+          s["github"] = {"sha": os.environ["GITHUB_SHA"], "ref": os.environ["GITHUB_REF_NAME"], "run_id": os.environ["GITHUB_RUN_ID"]}
+          json.dump(s, open("make-video.json", "w"), indent=1, sort_keys=True, default=str)
+          PY
+          ci/push_status.sh status/make-video.json make-video.json
+      - name: Publish samples
+        if: always()
+        run: |
+          slug="${{ needs.prepare.outputs.slug }}"
+          d="state/samples/real/$slug"
+          if [ -d "$d" ] && [ -n "$(ls -A "$d" 2>/dev/null)" ]; then ci/push_samples.sh --replace "$d" "real/$slug"; else echo "no samples"; fi

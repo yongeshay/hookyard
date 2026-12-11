@@ -1,0 +1,51 @@
+name: engine-tick
+
+# Every 3 hours (and on the Run button, or a push that changes ci/triggers/engine-tick): a short worker run against the
+# real database so approvals made on the Map are picked up. See ci/engine_tick.py. It only runs publishing and testing
+# jobs, has no Modal or Gemini keys (it cannot film, speak, write or spend), keeps sandbox on (approved posts and budget
+# moves are recorded, nothing is sent), and stops after 4 minutes or when nothing is due. With no work it only reads.
+# GitHub runs `schedule:` only from the default branch, so the schedule starts once this file is on `main`.
+# Every 3 hours (was 30 minutes) to protect the free Actions minutes; engine-run.yml also sweeps approvals every 6 hours.
+# Result: status/engine-tick.json on ci-status.
+on:
+  schedule:
+    - cron: "7 */3 * * *"
+  workflow_dispatch:
+  push:
+    paths: ["ci/triggers/engine-tick"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: engine-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      HOOKYARD_SANDBOX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "psycopg[binary]>=3.1"
+      - name: Tick
+        id: tick
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python ci/engine_tick.py --seconds 240 --status engine-tick.json
+      - name: Publish status (only when something happened, or on a manual or trigger run)
+        if: always()
+        run: |
+          test -f engine-tick.json || echo '{"ok": false, "error_classes": ["tick_script_crashed"]}' > engine-tick.json
+          busy=$(python -c 'import json; s=json.load(open("engine-tick.json")); print(int(bool(s.get("jobs_run") or sum((s.get("swept") or {}).values()) or not s.get("ok"))))')
+          if [ "$busy" = "1" ] || [ "${{ github.event_name }}" != "schedule" ]; then ci/push_status.sh status/engine-tick.json engine-tick.json; fi
+      - name: Fail if the tick failed
+        if: steps.tick.outcome == 'failure'
+        run: exit 1

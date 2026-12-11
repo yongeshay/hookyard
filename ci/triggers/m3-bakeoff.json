@@ -1,0 +1,1 @@
+{"candidate": "faces", "device": "cpu", "faces": "p02,p03,p04", "steps": 16, "budget_gpu_s": 1500, "clip_s": 3, "presenter": "p01", "repeat": 1, "nonce": 9}

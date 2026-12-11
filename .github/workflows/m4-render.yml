@@ -1,0 +1,109 @@
+name: m4-render
+
+# M4 Edit + M5 Variants on CPU. Runs when someone asks: the "Run workflow" button (needs this file on the default branch) or a
+# push that changes ci/triggers/m4-render. Ordinary pushes do not run it (ci.yml covers the unit tests; render tests are skipped there).
+# What it does: build or restore whisper.cpp, run the render tests (including the real job handlers on Postgres), run the edit
+# stage on the demo script with placeholder presenter and speech, make 20 variants, check every gate, then publish
+#   status/m4-render.json  to branch ci-status
+#   m4/                    to branch samples: the base video, 3 variants and a contact sheet
+# No secrets are used.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ci/triggers/m4-render"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: m4-render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hookyard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hookyard
+      PGPASSWORD: postgres
+      GITHUB_TOKEN: ${{ github.token }}
+      HK_TOOLS: /home/runner/hk-tools
+      HOOKYARD_RENDER_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start clock
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: System packages (ffmpeg, fonts)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -1
+      - name: Python packages
+        run: pip install --quiet pillow numpy pytest "psycopg[binary]>=3.1"
+      - name: Restore whisper.cpp build and model
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp and fetch the model (cold cache only)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
+      - name: Point the engine at the tools
+        run: |
+          echo "HOOKYARD_WHISPER_CLI=$HK_TOOLS/whisper.cpp/build/bin/whisper-cli" >> "$GITHUB_ENV"
+          echo "HOOKYARD_WHISPER_MODEL=$HK_TOOLS/whisper.cpp/models/ggml-base.bin" >> "$GITHUB_ENV"
+          echo "M4_SETUP_S=$(( $(date +%s) - JOB_START ))" >> "$GITHUB_ENV"
+          echo "M4_TOOLS_CACHE_HIT=${{ steps.tools.outputs.cache-hit }}" >> "$GITHUB_ENV"
+      - name: Apply migrations
+        run: for f in db/migrations/*.sql; do psql -h localhost -U postgres -d hookyard -v ON_ERROR_STOP=1 -q -f "$f"; done
+      - name: Tests (unit and render)
+        id: tests
+        continue-on-error: true
+        run: python -m pytest -q --junitxml=junit.xml tests/test_media.py tests/test_render.py
+      - name: Render the demo video and 20 variants
+        id: render
+        continue-on-error: true
+        run: python ci/m4_render.py out
+      - name: Publish status
+        if: always()
+        run: |
+          mkdir -p out
+          test -f out/status.json || echo '{"ok": false, "error_classes": ["render_script_crashed"]}' > out/status.json
+          python ci/summarize_junit.py junit.xml "$GITHUB_REF_NAME" "$GITHUB_SHA" tests.json || echo '{}' > tests.json
+          python - <<'PY'
+          import json, os
+          s = json.load(open("out/status.json"))
+          s["tests"] = json.load(open("tests.json"))
+          s["tests_outcome"] = "${{ steps.tests.outcome }}"
+          s["render_outcome"] = "${{ steps.render.outcome }}"
+          s["github"] = {"sha": os.environ["GITHUB_SHA"], "ref": os.environ["GITHUB_REF_NAME"], "run_id": os.environ["GITHUB_RUN_ID"]}
+          s["setup_s"] = int(os.environ.get("M4_SETUP_S", "0"))
+          s["tools_cache_hit"] = os.environ.get("M4_TOOLS_CACHE_HIT") == "true"
+          json.dump(s, open("out/status.json", "w"), indent=1)
+          PY
+          ci/push_status.sh status/m4-render.json out/status.json
+      - name: Publish samples (base video, 3 variants, contact sheet)
+        if: always()
+        run: |
+          files=()
+          for f in out/base.mp4 out/variants/variant_A.mp4 out/variants/variant_J.mp4 out/variants/variant_T.mp4 out/contact_sheet.jpg; do
+            [ -f "$f" ] && files+=("$f")
+          done
+          if [ "${#files[@]}" -gt 0 ]; then ci/push_samples.sh m4 "${files[@]}"; else echo "no samples to publish"; fi
+      - name: Fail if the render or the tests failed
+        if: steps.render.outcome == 'failure' || steps.tests.outcome == 'failure'
+        run: exit 1

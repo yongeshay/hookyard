@@ -1,0 +1,76 @@
+{
+  "note": "Synthetic presenters: generated people who do not exist. Adults only. No real person, celebrity or 'in the style of' prompt. Every face is generated once by gpu/app_faces.py and stored in the Modal Volume.",
+  "model": "stabilityai/stable-diffusion-xl-base-1.0",
+  "width": 768,
+  "height": 1344,
+  "steps": 30,
+  "guidance": 6.0,
+  "style": "vertical smartphone video still, close-up head and shoulders portrait of a person talking to the camera, the face fills the upper third of the frame, facing the camera straight on, looking into the lens, mouth closed, relaxed friendly expression, soft natural window light, sharp focus on the face, realistic skin texture, photo, 35mm, plain tidy home background slightly out of focus",
+  "negative": "child, teenager, minor, kid, celebrity, famous person, text, watermark, logo, caption, cartoon, illustration, painting, 3d render, deformed face, distorted eyes, extra fingers, hands near face, hand covering mouth, open mouth, teeth showing, sunglasses, hat, profile view, looking away, blurry, low quality, heavy makeup, nudity",
+  "presenters": [
+    {
+      "id": "p01",
+      "name": "Presenter 01 (Mara)",
+      "voice_group": "woman",
+      "seed": 1101,
+      "subject": "a woman in her early thirties with shoulder-length straight black hair and an East Asian appearance, wearing a soft grey knit sweater",
+      "set": "cozy living room with a sofa and a lamp"
+    },
+    {
+      "id": "p02",
+      "name": "Presenter 02 (Dele)",
+      "voice_group": "man",
+      "seed": 1202,
+      "subject": "a man in his late forties with a short neat beard, close-cropped hair and dark brown skin, wearing a navy henley shirt",
+      "set": "bright kitchen with white cabinets"
+    },
+    {
+      "id": "p03",
+      "name": "Presenter 03 (Ruth)",
+      "voice_group": "woman",
+      "seed": 1303,
+      "subject": "a woman in her early sixties with a silver grey bob haircut and fair skin, wearing a cream cardigan and small earrings",
+      "set": "living room with a bookshelf"
+    },
+    {
+      "id": "p04",
+      "name": "Presenter 04 (Arjun)",
+      "voice_group": "man",
+      "seed": 1404,
+      "subject": "a man in his mid twenties with short wavy black hair and a South Asian appearance, clean shaven, wearing a plain olive t-shirt",
+      "set": "small home office with a desk and a plant"
+    },
+    {
+      "id": "p05",
+      "name": "Presenter 05 (Lucia)",
+      "voice_group": "woman",
+      "seed": 1505,
+      "subject": "a woman in her early forties with curly dark brown hair tied back and a Latina appearance, wearing a mustard blouse",
+      "set": "bright bedroom with plants on a shelf"
+    },
+    {
+      "id": "p06",
+      "name": "Presenter 06 (Karim)",
+      "voice_group": "man",
+      "seed": 1606,
+      "subject": "a man in his mid thirties with short dark hair, light stubble and a Middle Eastern appearance, wearing thin-framed glasses and a light blue shirt",
+      "set": "living room with a wooden sideboard"
+    },
+    {
+      "id": "p07",
+      "name": "Presenter 07 (Ama)",
+      "voice_group": "woman",
+      "seed": 1707,
+      "subject": "a woman in her late twenties with long box braids and dark skin, wearing a white t-shirt and a denim jacket",
+      "set": "kitchen with open shelves"
+    },
+    {
+      "id": "p08",
+      "name": "Presenter 08 (Tom)",
+      "voice_group": "man",
+      "seed": 1808,
+      "subject": "a man in his mid fifties with salt-and-pepper hair, fair skin and laugh lines, wearing a dark green crew-neck sweater",
+      "set": "den with a reading chair"
+    }
+  ]
+}

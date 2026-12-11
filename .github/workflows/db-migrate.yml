@@ -1,0 +1,91 @@
+name: db-migrate
+
+# Applies db/migrations/*.sql to the real database and seeds the fictional demo brand.
+# Needs the DATABASE_URL Actions secret (the owner adds it by hand). Without it the run is a clean skip.
+# To run it again with no code change, edit ci/triggers/db-migrate and push.
+
+on:
+  workflow_dispatch:
+  push:
+    # Only reviewed branches may change the real database. A feature branch once applied a half-written
+    # migration here; never widen this list.
+    branches:
+      - main
+      - dev
+    paths:
+      - "db/migrations/**"
+      - "ci/db_migrate.py"
+      - "ci/seed_demo.py"
+      - "ci/triggers/db-migrate"
+      - ".github/workflows/db-migrate.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: db-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install --quiet "psycopg[binary]>=3.1"
+      - name: Migrate
+        id: migrate
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: python ci/db_migrate.py --out migrate.json
+      - name: Seed demo rows
+        id: seed
+        if: steps.migrate.outcome == 'success'
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: python ci/seed_demo.py --out seed.json
+      - name: Combine result
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os
+          def load(p):
+              try:
+                  return json.load(open(p))
+              except Exception:
+                  return None
+          m, s = load("migrate.json"), load("seed.json")
+          out = {"workflow": "db-migrate", "sha": os.environ.get("GITHUB_SHA"), "branch": os.environ.get("GITHUB_REF_NAME")}
+          if m is None:
+              out.update(ok=False, error="migrate_script_crashed")
+          elif m.get("skipped"):
+              out.update(ok=True, skipped=m["skipped"], applied=[])
+          else:
+              ok = bool(m.get("ok")) and (s is not None and bool(s.get("ok")))
+              out.update(ok=ok, applied=m.get("applied", []), already_applied=m.get("already_applied", []),
+                         changed_after_apply=m.get("changed_after_apply", []),
+                         tables=(s or {}).get("tables") or m.get("tables", {}),
+                         seed={k: (s or {}).get(k) for k in ("seeded", "already_seeded", "demo_rows")},
+                         generated_at=m.get("generated_at"))
+              if not m.get("ok"):
+                  out["error"] = m.get("error")
+              elif s is None or not s.get("ok"):
+                  out["error"] = (s or {}).get("error", "seed_script_crashed")
+          json.dump(out, open("result.json", "w"), indent=2, sort_keys=True)
+          print(json.dumps(out, indent=2, sort_keys=True))
+          PY
+      - name: Write result to ci-status
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ci/push_status.sh status/db-migrate.json result.json
+      - name: Fail if migration or seed failed
+        if: steps.migrate.outcome == 'failure' || steps.seed.outcome == 'failure'
+        run: exit 1
