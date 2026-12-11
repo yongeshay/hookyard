@@ -5,6 +5,6 @@
 probe=yes
 gemini=none
 cb=no
-finish=no
-publish=no
-# probe 2
+finish=yes
+publish=yes
+raw_run=48884055480
