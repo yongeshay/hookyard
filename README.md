@@ -129,9 +129,7 @@ in `brands/<slug>.json`). Models that cannot be sped up (Chatterbox, Qwen3-TTS) 
 instead, and the edit stage keeps the pauses (`voice_pauses` in the job payload). Settings: `HOOKYARD_VOICE_STYLE=neutral|expressive|natural|calm|lively`
 (default `expressive`), `HOOKYARD_VOICE_SEED` (default 7; the same seed, text and machine give the same audio).
 Word timings come from the same whisper.cpp alignment the edit stage uses. Models, licences and measurements: `docs/MODELS.md`
-("Voice") and `docs/PROGRESS.md` ("Voice, expressive route"). The A/B set for listening is `real/voice-ab/` on the `samples`
-branch (`ci/triggers/voice-ab` on branch `voice-expressive` runs `.github/workflows/voice-ab.yml`; the numbers are in
-`status/voice-ab.json` on `ci-status`). Round two (American women's voices only: Gemini, Chatterbox on a synthetic reference, natural Kokoro) is on branch `voice-natural`: `ci/triggers/voice-ab2` runs `.github/workflows/voice-ab2.yml`, files `real/voice-ab2/` on `samples`, numbers `status/voice-ab2.json`.
+("Voice") and `docs/PROGRESS.md` ("Voice, expressive route"). The latest A/B set for listening (American women's voices, a neutral script for the sample brand) is `voice-ab3/` on the `samples` branch; numbers in `status/voice-ab3.json` on `ci-status`. `ci/triggers/voice-ab2` on branch `voice-natural` runs `.github/workflows/voice-ab2.yml`.
 
 ## Run the tests
 

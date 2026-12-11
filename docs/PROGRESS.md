@@ -127,12 +127,26 @@ and may be read by reviewers; Google claims no ownership of outputs; no SynthID 
 **Other models (about 20 minutes of search, nothing adopted).** No new CPU model with a commercial licence turned up that is clearly better than Kokoro, Chatterbox and Qwen3-TTS: a 2026 guide lists Kokoro, Chatterbox, CosyVoice 2 (Apache-2.0), Dia, Sesame CSM, and Orpheus (Llama licence, attribution). CosyVoice 2 is the one not tried (Apache-2.0, a reference-prompt model, probably slower than Chatterbox on CPU); KittenTTS and Pocket TTS are smaller and flatter.
 
 **Not done / unsure**
-- Gemini arms A and B, the real Gemini request counts, the real daily limit, the real audio token count, SynthID: all need one workflow run with the key. CI on this branch has not run (billing); tests pass locally (all of `pytest -m "not slow"`).
-- `samples` is at 39.65 MB of its 40 MB limit; round one's `real/voice-ab/` is untouched (never deleted). Until space is freed by the other clean-up, `real/voice-ab2/` cannot be published (the three MP3s need about 1.4 MB). The files and README are ready; see the report for where.
+- Gemini arms A and B, the real Gemini request counts, the real daily limit, the real audio token count, SynthID: all need a run with the key (see round three).
+
 - The MOS proxy was not run.
 - The Chatterbox reference is a Kokoro clip: the result may carry some of Kokoro's character.
 
-**Resume (when Actions works again).** Fix billing, then push `ci/triggers/voice-ab2` with `probe=yes` (lists the speech models, no generation), read `status/voice-ab2-probe.json`, then `gemini=A,B`, `max_requests=3`, `finish=yes`, `publish=yes` (workflow budget about 12 runner-minutes for Gemini and finish; the CPU arms need another 25 only if their MP3s are wanted from a runner). Budget rule: at most 6 Gemini requests in total; this task used 0.
+## Voice, round three (public repository, branch `voice-natural`, 2026-12-11)
+
+The project moved to a public repository (free Actions minutes, 4-vCPU runners). The A/B script is now a neutral 72-word, 9-sentence script for the fictional sample brand (`ci/voice_ab.py`; pronunciations from `brands/sample-spec-test.json`). Round-one and round-two tables above were measured on the earlier, retired script; compare them with the table below only as rough proxies.
+
+**Gemini TTS: not run.** The probe workflow (`ci/triggers/voice-ab2`, `probe=yes`, result `status/voice-ab2-probe.json` on `ci-status`) was run 8 times between 21:55 and 23:00 UTC; every time it reported `key_present: false`, i.e. the `GEMINI_API_KEY` Actions secret did not exist. So no model list, no voice test, no quota or error behaviour was observed: **0 Gemini requests were sent, arms A and B do not exist**, and everything the docs say about Gemini TTS limits, terms and price is still from Google's pages and forum reports, not from this repository's key. To finish: add the secret, then push `ci/triggers/voice-ab2` with `probe=yes`, then `gemini=A,B`, `max_requests=3`, `finish=yes`, `publish=yes`, `raw_run=48884055480` (the raw Chatterbox/Kokoro reads, kept 3 days) or `cb=yes`.
+
+**Measures, arms C, D, E** (run 48884055480 synthesis, finish run on the MP3s; `status/voice-ab3.json`; files `voice-ab3/` on `samples`; GitHub runner, AMD EPYC, 4 cores; all levelled to -16 LUFS, 128 kbps mono MP3, no spoken labels):
+
+| file | secs | words/min (overall / speaking) | median pitch Hz | pitch spread st | pauses over 0.4 s | join jump pitch st median | join jump level dB median | word error (strict / adjusted) | synthesis s |
+|---|---|---|---|---|---|---|---|---|---|
+| C-chatterbox-female-calm | 26.1 | 166 / 200 | 202 | 4.45 | 6 | 4.91 | 4.5 | 0.027 / 0.0 | 256 |
+| D-chatterbox-female-lively | 25.4 | 170 / 208 | 211 | 3.88 | 5 | 3.05 | 3.3 | 0.027 / 0.014 | 199 |
+| E-kokoro-american | 28.6 | 151 / 186 | 198 | 3.34 | 8 | 3.42 | 6.1 | 0.027 / 0.0 | 31 |
+
+Nobody on the team can hear audio; these are proxies and make no claim about how any file sounds. Runner time: the Chatterbox/Kokoro job took 11 minutes, the finish job about 1 minute, probes about 1 minute each, plus CI.
 
 ## Free CPU presenter route and the first real video (branch `real-video-cpu`, 2026-12-11)
 
