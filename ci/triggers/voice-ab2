@@ -2,8 +2,8 @@
 # by the gemini job). Keys: probe=yes|no (list speech models, no generation request)  gemini=none|A|A,B (arms; ONE request each)
 # max_requests=N (hard cap on Gemini requests in that run, retries included)  cb=yes|no (arms C, D, E: Chatterbox female, Kokoro)
 # finish=yes|no (level, encode, measure, publish)  mos=yes|no (optional UTMOS proxy)  publish=yes|no  raw_run=<run id of earlier raw artifacts>
-probe=no
+probe=yes
 gemini=none
-cb=yes
+cb=no
 finish=no
 publish=no

@@ -15,7 +15,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: voice-ab2
+  group: voice-ab2-${{ github.run_id }}   # runs are independent (a probe must not wait for a long Chatterbox run)
   cancel-in-progress: false
 
 env:
