@@ -1,3 +1,6 @@
 sample-spec-test
-nonce=r1
-mode=script
+nonce=m1
+mode=remake
+remake=sample-spec-test-1
+presenter=motion
+shards=3

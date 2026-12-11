@@ -107,6 +107,20 @@ Settings for this route: `HOOKYARD_AVATAR=local_musetalk` (or `auto`: Modal when
 this route, instead of parking in `waiting_for_gpu_budget`), `HOOKYARD_MUSETALK_DECODER=taesd|full`,
 `HOOKYARD_STORAGE=repo_samples` (`HOOKYARD_STORAGE_DIR`, `HOOKYARD_SAMPLES_DIR`, `HOOKYARD_SAMPLES_FOLDER`).
 
+**Presenter with head motion (`local_motion`, the default free presenter since branch `presenter-motion`).** The MuseTalk
+route only redraws the mouth of a still photo. `local_motion` (`gpu/motion_local.py`, Ampixa talkinghead, Apache-2.0: a
+distilled Ditto + LivePortrait) animates the whole head from the voice: head turns and nods, blinks, brows, and a
+clearly opening mouth; shoulders and background stay still. Body chunks are pieces of ONE motion timeline computed from
+the whole voice track, so parallel film jobs join without a jump. Settings: `HOOKYARD_MOTION_RENDERER=realtime|full`,
+`HOOKYARD_MOTION_HEAD` (head-motion strength, default 1.0), `HOOKYARD_MOTION_GESTURES=auto|none`,
+`HOOKYARD_MOTION_WEIGHTS` (default `~/hk-models/talkinghead`, about 170 MB from Hugging Face at a pinned revision,
+downloaded in the job; no Actions cache needed). `HOOKYARD_AVATAR=auto` picks Modal when allowed, else `local_motion` when
+its package and weights are present, else `local_musetalk`; `HOOKYARD_AVATAR_FREE=musetalk|motion` forces one. In the
+make-video trigger file: `presenter=motion|musetalk` (default motion). `mode=remake` + `remake=<ci/remakes/name>`
+re-films an approved script with the same voice WITHOUT the database (no rows, no LLM) and adds the new file next to the
+old one on `samples`. Bake-off: `presenter-ab.yml` (trigger `ci/triggers/presenter-ab.json`), measures in
+`ci/presenter_metrics.py` (proxies).
+
 ## Run the tests
 
 ```

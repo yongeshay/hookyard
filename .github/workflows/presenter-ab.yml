@@ -1,0 +1,208 @@
+name: presenter-ab
+
+# Presenter bake-off on GitHub Actions CPU runners (no Modal, no GPU, no database): the same synthetic portrait (h01)
+# and the same ~8 s of Kokoro voice (bf_emma, brand-free sentences), filmed by each candidate engine (ci/presenter_ab.py), then the same
+# proxy measures for all (ci/presenter_metrics.py).
+# Trigger: push a change to ci/triggers/presenter-ab.json on branch presenter-motion:
+#   {"nonce": N, "films": [{"cand": "musetalk", "of": 1}, {"cand": "motion-realtime", "of": 1}, {"cand": "motion-full", "of": 2}],
+#    "cleanup_samples": ["m3", "m4", "m8"]}
+# Results: status/presenter-ab.json on ci-status; small MP4s, contact sheets and README.txt under real/presenter-ab/ on
+# samples (the folders in cleanup_samples are removed from samples first: the branch has a 40 MB cap).
+on:
+  push:
+    branches: [presenter-motion]
+    paths: ["ci/triggers/presenter-ab.json"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: presenter-ab
+  cancel-in-progress: false
+
+env:
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  HF_HUB_DISABLE_XET: "1"
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  params:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = json.load(open("ci/triggers/presenter-ab.json"))
+          ok = {"musetalk", "motion-realtime", "motion-full"}
+          inc = []
+          for f in p.get("films", []):
+              assert f["cand"] in ok, f["cand"]
+              n = max(1, min(4, int(f.get("of", 1))))
+              inc += [{"cand": f["cand"], "shard": k, "of": n} for k in range(n)]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write("matrix=" + json.dumps({"include": inc}) + "\n")
+          PY
+
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+      - name: Python packages (Kokoro voice)
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet kokoro==0.9.4 soundfile "numpy<2" "psycopg[binary]>=3.1" \
+            "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+      - name: Voice clip
+        run: python ci/presenter_ab.py inputs --out ab && cat ab/inputs.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ab-inputs
+          path: ab
+          retention-days: 5
+
+  film:
+    needs: [params, inputs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.params.outputs.matrix) }}
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Machine
+        run: nproc; free -g; lscpu | grep -E "Model name|^CPU\(s\)" ; grep -o -w "avx2\|avx512f\|avx512_bf16\|amx_bf16" /proc/cpuinfo | sort | uniq -c || true
+      - name: System packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Python packages (MuseTalk)
+        if: matrix.cand == 'musetalk'
+        run: ci/install_presenter_cpu.sh
+      - name: Python packages (talkinghead)
+        if: matrix.cand != 'musetalk'
+        run: ci/install_presenter_motion.sh
+      - name: Restore MuseTalk weights
+        if: matrix.cand == 'musetalk'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/hk-models/musetalk
+          key: hk-musetalk-weights-v1
+          restore-keys: hk-musetalk-weights-
+      - name: Weights
+        run: |
+          python - <<'PY'
+          import json, sys
+          sys.path.insert(0, ".")
+          if "${{ matrix.cand }}" == "musetalk":
+              from gpu.musetalk_local import default_paths, ensure_repo, ensure_weights
+              repo, w = default_paths(); print(json.dumps(ensure_weights(w))); ensure_repo(repo)
+          else:
+              from gpu.motion_local import default_weights, ensure_weights
+              r = "full" if "${{ matrix.cand }}" == "motion-full" else "realtime"
+              print(json.dumps(ensure_weights(default_weights(), (r,))))
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: ab-inputs
+          path: ab
+      - name: Film ${{ matrix.cand }} shard ${{ matrix.shard }} of ${{ matrix.of }}
+        run: python ci/presenter_ab.py film --cand "${{ matrix.cand }}" --shard "${{ matrix.shard }}" --of "${{ matrix.of }}" --inputs ab --out clips
+      - name: Timing
+        if: always()
+        run: |
+          mkdir -p clips
+          echo "{\"job\": \"film-${{ matrix.cand }}-${{ matrix.shard }}\", \"start\": $T0, \"end\": $(date +%s)}" > "clips/timing-${{ matrix.cand }}-${{ matrix.shard }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ab-${{ matrix.cand }}-${{ matrix.shard }}
+          path: clips
+          retention-days: 5
+
+  report:
+    needs: film
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Start clock
+        run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System packages
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - name: Python packages (measures)
+        run: pip install --quiet "numpy==1.26.4" "opencv-python-headless<4.11" "mediapipe==0.10.18" soundfile "huggingface_hub==0.30.2" pillow
+      - name: Landmarker model (MediaPipe face_landmarker.task, from the pinned talkinghead weights)
+        run: |
+          python - <<'PY'
+          import sys; sys.path.insert(0, ".")
+          import os
+          from huggingface_hub import hf_hub_download
+          from gpu.motion_local import HF_REPO, HF_REVISION
+          p = hf_hub_download(HF_REPO, "common/face_landmarker.task", revision=HF_REVISION, local_dir="lm")
+          print(p, os.path.getsize(p))
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ab-*-*
+          path: clips
+      - uses: actions/download-artifact@v4
+        with:
+          name: ab-inputs
+          path: ab
+      - name: Measure, join, contact sheets
+        run: python ci/presenter_ab.py report --clips clips --inputs ab --landmarker lm/common/face_landmarker.task --out report
+      - name: Runner minutes
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, math, os, time, glob
+          jobs = {}
+          for p in glob.glob("clips/**/timing-*.json", recursive=True):
+              t = json.load(open(p)); w = t["end"] - t["start"]
+              jobs[t["job"]] = {"wall_min": round(w / 60, 2), "billed_min": math.ceil(w / 60)}
+          w = time.time() - int(os.environ["T0"])
+          jobs["report"] = {"wall_min": round(w / 60, 2), "billed_min": math.ceil(w / 60) + 1}
+          path = "report/presenter-ab.json"
+          r = json.load(open(path)) if os.path.exists(path) else {"error": "report did not finish"}
+          r["runner_minutes"] = {"jobs": jobs, "total_billed": sum(j["billed_min"] for j in jobs.values()) + 1,
+                                 "note": "+1 for the params job; billing rounds each job up to the minute"}
+          r["github"] = {"sha": os.environ["GITHUB_SHA"], "ref": os.environ["GITHUB_REF_NAME"], "run_id": os.environ["GITHUB_RUN_ID"]}
+          os.makedirs("report", exist_ok=True)
+          json.dump(r, open(path, "w"), indent=1, default=str)
+          print(json.dumps(r["runner_minutes"], indent=1))
+          PY
+      - name: README for the samples folder
+        if: always()
+        run: python ci/presenter_ab_readme.py report/presenter-ab.json report/README.txt
+      - name: Publish status
+        if: always()
+        run: ci/push_status.sh status/presenter-ab.json report/presenter-ab.json
+      - name: Free space on samples, then publish
+        if: always()
+        run: |
+          python3 -c "import json;print(' '.join(json.load(open('ci/triggers/presenter-ab.json')).get('cleanup_samples', [])))" > cleanup.txt
+          SAMPLES_REMOVE="$(cat cleanup.txt)" ci/push_samples.sh --replace report real/presenter-ab
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: report
+          retention-days: 5

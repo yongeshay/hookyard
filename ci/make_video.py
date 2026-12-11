@@ -11,7 +11,8 @@ prepare  loads brands/<slug>.json into the database in DATABASE_URL as a real (n
          writes the film plan (every body chunk and hook clip, with the storage key its clip must land under) and the
          shard split. It estimates the runner minutes from the measured speed and refuses (exit 3) when one video
          would cost more than --max-runner-minutes. --mode script stops after the scripts (cheap; read them first).
-film     renders the clips of one shard with the local_musetalk plug-in (MuseTalk 1.5 on the runner's CPU).
+film     renders the clips of one shard with the plan's free avatar plug-in: local_motion (head motion, blinks,
+         expression; body chunks are pieces of one motion timeline of the whole voice) or local_musetalk (mouth only).
 finish   stores the clips under their keys, then the pipeline continues on its own: creators.render finds every clip
          in storage and films nothing, edit.compose (captions, typographic cutaway cards, AI label, spec-test label,
          disclaimer, all quality gates), variants.make, storage (repo_samples: files pushed to the samples branch,
@@ -48,6 +49,23 @@ PREP_MIN, FINISH_MIN = 6.0, 9.0       # the other two jobs, estimated before the
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def remake_file(name: str) -> Path:
+    """ci/remakes/<name>.json, or from HOOKYARD_REMAKES_DIR (a remake of a private kit's script stays outside the repo)."""
+    p = Path(os.environ.get("HOOKYARD_REMAKES_DIR") or (ROOT / "ci" / "remakes")) / f"{name}.json"
+    if not p.exists():
+        raise FileNotFoundError(f"no remake file {p.name} in {p.parent}")
+    return p
+
+
+def brand_file(slug: str) -> Path:
+    """The kit file a remake needs (HOOKYARD_BRANDS_DIR if set, else ./brands; hookyard_engine.brands.brand_path)."""
+    from hookyard_engine.brands import brand_path
+    p = brand_path(slug)
+    if not p.exists():
+        raise FileNotFoundError(f"no brand kit {p.name} in {p.parent} (set HOOKYARD_BRANDS_DIR)")
+    return p
 
 
 def scrub(text) -> str:
@@ -302,18 +320,21 @@ def cmd_prepare(a) -> int:
         p = job["payload"]
         store = plugins.storage
         avatar = plugins.avatar
+        if hasattr(avatar, "choose_route"):        # auto: the route Creators will use (no Modal here: a free CPU route)
+            avatar = avatar.choose_route(conn, 0.0, p["presenter"])
         script = conn.execute("select * from scripts where id=%s", (best["id"],)).fetchone()
         base_audio = Media(store.read_uri(p["voice_uri"]), float(p["voice_s"]), p.get("voice_mime", "audio/wav"))
         voice_wav = state / "plan" / "voice.wav"
         voice_wav.write_bytes(base_audio.data)
         shots = script["shots"] or [{"beat": "hook", "line": script["body"], "shot": ""}]
         chunks, jobs, keys, hook_audio = plan_clips(store, pid, p["presenter"], avatar.engine(), shots, p, base_audio, voice_wav)
+        starts = {f"c{c.index}": c.start for c in chunks}
         clips = []
         for k, media, text in jobs:
             wav = state / "plan" / f"{k}.wav"
             wav.write_bytes(media.data)
             clips.append({"key": k, "storage_key": keys[k], "wav": wav.name, "duration_s": media.duration_s, "text": text,
-                          "cached": store.exists(keys[k])})
+                          "cached": store.exists(keys[k]), "start_s": starts.get(k)})
         todo = [c for c in clips if not c["cached"]]
         s_per_s = float(a.s_per_s)
         shards = shard_plan(todo, s_per_s, float(a.max_shard_min), int(a.max_shards)) if todo else []
@@ -321,7 +342,8 @@ def cmd_prepare(a) -> int:
         st["estimate"] = est
         st["voice"] = {"duration_s": p["voice_s"], "voice_id": p.get("voice_id"), "presenter": p["presenter"],
                        "hook_reads": {k: {"text": v["text"], "duration_s": v["duration_s"]} for k, v in hook_audio.items()}}
-        plan = {"profile_id": pid, "slug": a.slug, "presenter": p["presenter"], "engine": avatar.engine(), "script_id": best["id"],
+        plan = {"profile_id": pid, "slug": a.slug, "presenter": p["presenter"], "engine": avatar.engine(), "avatar": avatar.name,
+                "voice_wav": voice_wav.name, "script_id": best["id"],
                 "render_job_id": job["id"], "clips": clips, "shards": shards, "estimate": est, "nonce": a.nonce}
         (state / "plan" / "plan.json").write_text(json.dumps(plan, indent=2))
         Path(a.matrix_out).write_text(json.dumps({"shard": list(range(len(shards)))}) if shards else '{"shard": []}')
@@ -359,15 +381,19 @@ def cmd_film(a) -> int:
     out.mkdir(parents=True, exist_ok=True)
     from hookyard_engine.config import load_settings
     from hookyard_engine.registry import get_plugin
-    av = get_plugin("avatar", "local_musetalk", settings=load_settings())
+    av = get_plugin("avatar", plan.get("avatar") or "local_musetalk", settings=load_settings())
     if av.engine() != plan["engine"]:
         raise SystemExit(f"engine mismatch: plan was made for {plan['engine']}, this job runs {av.engine()}")
-    rec = {"shard": int(a.shard), "clips": [], "nproc": os.cpu_count()}
+    rec = {"shard": int(a.shard), "clips": [], "nproc": os.cpu_count(), "avatar": av.name}
     t0 = time.monotonic()
     by = {c["key"]: c for c in plan["clips"]}
+    timeline = av.name == "local_motion" and plan.get("voice_wav")
     for k in keys:
         c = by[k]
-        r = av.render_file(plan["presenter"], str(state / "plan" / c["wav"]), str(out / f"{k}.mp4"))
+        extra = {}
+        if timeline and c.get("start_s") is not None:      # body chunk: a piece of the whole voice track's motion
+            extra = {"voice_wav": str(state / "plan" / plan["voice_wav"]), "start_s": float(c["start_s"])}
+        r = av.render_file(plan["presenter"], str(state / "plan" / c["wav"]), str(out / f"{k}.mp4"), **extra)
         rec["clips"].append({"key": k, "footage_s": r["duration_s"], "frames": r["frames"], "timings": r["timings"],
                              "s_per_footage_s": r["s_per_footage_s"]})
         print(json.dumps(rec["clips"][-1]), flush=True)
@@ -443,7 +469,8 @@ def report(conn, plugins, settings, plan: dict, st: dict, shard_recs: list[dict]
     footage = sum(r["footage_s"] for r in shard_recs)
     compute = sum(r["compute_s"] for r in shard_recs)
     load = [r.get("load_s") or 0 for r in shard_recs]
-    st["presenter"] = {"route": "local_musetalk (GitHub Actions CPU, no Modal)", "engine": plan["engine"], "presenter": plan["presenter"],
+    st["presenter"] = {"route": f"{plan.get('avatar') or 'local_musetalk'} (GitHub Actions CPU, no Modal)", "engine": plan["engine"],
+                       "presenter": plan["presenter"],
                        "clips": len(plan["clips"]), "shards": len(shard_recs), "footage_filmed_s": round(footage, 2),
                        "compute_s": round(compute, 1), "model_load_s": load,
                        "compute_s_per_footage_s": round((compute - sum(load)) / footage, 1) if footage else None,
@@ -460,8 +487,8 @@ def report(conn, plugins, settings, plan: dict, st: dict, shard_recs: list[dict]
     if st.get("reedit"):          # the clips came from an earlier run, whose finish already booked the film minutes
         st["cost_ledger_row"] += " (booked by the filming run; this re-edit run adds no filming)"
     else:
-        conn.execute("insert into cost_ledger(profile_id, slot, plugin, amount_usd, note, is_demo) values (%s,'avatar','local_musetalk',0,%s,false)",
-                     (pid, st["cost_ledger_row"] + f"; whole video {st['runner_minutes']['total_billed']} runner-minutes incl. prepare and finish"))
+        conn.execute("insert into cost_ledger(profile_id, slot, plugin, amount_usd, note, is_demo) values (%s,'avatar',%s,0,%s,false)",
+                     (pid, plan.get("avatar") or "local_musetalk", st["cost_ledger_row"] + f"; whole video {st['runner_minutes']['total_billed']} runner-minutes incl. prepare and finish"))
     if video:
         meta, g = video["meta"] or {}, video["gates"] or {}
         st["base_video"] = {"id": video["id"], "state": video["state"], "duration_s": float(video["duration_s"] or 0),
@@ -508,7 +535,7 @@ def write_capacity(conn, st: dict) -> dict:
     sets = per_week_minutes / rm                                # one set = 1 base video + its variants (as made here)
     finished_per_set = 1 + sum(1 for v in st.get("variants", []) if v.get("gates_ok"))
     value = {"videos": int(sets * finished_per_set), "base_videos_per_week": round(sets, 1), "measured_at": now().isoformat(),
-             "route": "local_musetalk on GitHub Actions CPU runners (no Modal)",
+             "route": f"{st['presenter']['route']}",
              "runner_minutes_per_base_video": rm, "finished_per_base_video": finished_per_set,
              "compute_s_per_footage_s": st["presenter"]["compute_s_per_footage_s"],
              "assumption": f"{free_for_videos:.0f} of the 2,000 free private-repo minutes a month go to videos",
@@ -571,6 +598,180 @@ def contact_sheet(base: Path, variants: list[Path], out: Path) -> None:
     sheet.save(out, quality=82)
 
 
+# ------------------------------------------------------------------------------------------------ remake (no database)
+def cmd_remake_prepare(a) -> int:
+    """Re-make an already approved script with another presenter engine, WITHOUT the database: the script comes from
+    ci/remakes/<name>.json (or HOOKYARD_REMAKES_DIR), the brand rules from the kit file (HOOKYARD_BRANDS_DIR or ./brands),
+    the script re-checked by the deterministic claims gate, the voice is read
+    again by Kokoro with the same voice and the same text (Kokoro is deterministic; the length is checked against the
+    original read), and the body is cut into the same beat chunks. Writes the same plan.json as `prepare`, so `film`
+    runs unchanged. Nothing is written to any database; nothing is scheduled or published."""
+    from hookyard_engine.brands import kit_extra, read_brand
+    from hookyard_engine.departments.voice import speakable, spoken_text
+    from hookyard_engine.media import audio as audio_mod, footage as fm
+    from hookyard_engine.registry import get_plugin
+    from hookyard_engine.config import load_settings
+    state = Path(a.state)
+    (state / "plan").mkdir(parents=True, exist_ok=True)
+    rm = json.loads(remake_file(a.remake).read_text())
+    env_setup(state, rm["slug"])
+    t0 = time.monotonic()
+    st: dict = {"workflow": "make-video", "step": "remake-prepare", "mode": "remake", "remake": a.remake, "slug": rm["slug"],
+                "ok": False, "database": "not used", "modal": "not used", "sandbox": True, "started_at": now().isoformat(),
+                "error_classes": [], "script_id": rm["script_id"], "presenter": rm["presenter"]}
+    try:
+        data = read_brand(brand_file(rm["slug"]))
+        extra = kit_extra(data)
+        if not extra.get("spec_test"):
+            raise RuntimeError("remake mode is for spec-test kits only (never published, no database rows)")
+        from hookyard_engine.claims import check_claims
+        chk = check_claims(rm["body"], [str(c) for c in data["allowed_claims"]], [], [], extra.get("banned_categories") or [])
+        st["claims_check"] = {"ok": chk.ok, "reasons": list(chk.reasons)}
+        if not chk.ok:                               # the same deterministic gate every script passes
+            raise RuntimeError(f"the remake script fails the claims gate: {chk.reasons}")
+        text = speakable(spoken_text({"shots": rm["shots"], "body": rm["body"]}), data["product"]["name"],
+                         extra.get("pronunciations") or {})
+        voice = get_plugin("voice", "kokoro", settings=load_settings())
+        t = time.monotonic()
+        audio = voice.synthesize(text, rm["voice_id"])
+        st["voice"] = {"voice_id": rm["voice_id"], "duration_s": audio.duration_s, "original_s": rm.get("voice_duration_s"),
+                       "synth_s": round(time.monotonic() - t, 1), "text": text}
+        if rm.get("voice_duration_s") and abs(audio.duration_s - float(rm["voice_duration_s"])) > 0.05:
+            raise RuntimeError(f"the voice read is {audio.duration_s:.3f}s, the original was {rm['voice_duration_s']}s: "
+                               "not the same voice track")
+        voice_wav = state / "plan" / "voice.wav"
+        voice_wav.write_bytes(audio.data)
+        chunks = fm.plan_chunks(rm["shots"], audio.meta.get("words") or [], audio.duration_s, audio_mod.detect_silences(voice_wav))
+        os.environ["HOOKYARD_AVATAR"] = a.avatar
+        av = get_plugin("avatar", a.avatar, settings=load_settings())
+        clips = []
+        for c in chunks:
+            k = f"c{c.index}"
+            wav = state / "plan" / f"{k}.wav"
+            wav.write_bytes(fm.slice_wav(audio.data, c.start, c.end))
+            clips.append({"key": k, "storage_key": f"remake/{k}.mp4", "wav": wav.name, "duration_s": round(c.end - c.start, 3),
+                          "text": " ".join(c.beats), "cached": False, "start_s": c.start, "end_s": c.end})
+        s_per_s = float(a.s_per_s)
+        shards = shard_plan(clips, s_per_s, float(a.max_shard_min), int(a.max_shards))
+        est = estimate(clips, shards, s_per_s, float(a.load_s))
+        st["estimate"] = est
+        plan = {"profile_id": None, "slug": rm["slug"], "presenter": rm["presenter"], "engine": av.engine(), "avatar": av.name,
+                "voice_wav": voice_wav.name, "script_id": rm["script_id"], "clips": clips, "shards": shards, "estimate": est,
+                "remake": a.remake, "shots": rm["shots"], "words": audio.meta.get("words") or [], "out_file": rm["out_file"]}
+        (state / "plan" / "plan.json").write_text(json.dumps(plan, indent=2))
+        Path(a.matrix_out).write_text(json.dumps({"shard": list(range(len(shards)))}))
+        if est["total_runner_min"] > float(a.max_runner_minutes):
+            st["refused"] = f"estimated {est['total_runner_min']} runner-minutes is over the {a.max_runner_minutes} limit"
+            Path(a.matrix_out).write_text('{"shard": []}')
+            return 3
+        st["ok"] = True
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        st["error_classes"].append(type(exc).__name__)
+        st["error"] = {"class": type(exc).__name__, "message": scrub(exc),
+                       "where": [f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)[-4:]]}
+        return 1
+    finally:
+        st["wall_s"] = round(time.monotonic() - t0, 1)
+        (state / "plan" / "prepare.json").write_text(json.dumps(st, indent=2, default=str))
+        print(json.dumps({k: st.get(k) for k in ("ok", "voice", "estimate", "refused", "error")}, indent=1, default=str))
+
+
+def cmd_remake_finish(a) -> int:
+    """Join the filmed chunks over the voice track, then the real edit stage (edit_video: captions, cards, AI label,
+    spec-test label, disclaimer, every quality gate, one retry) without the database; the finished file goes to
+    real/<slug>/<out_file> on the samples branch next to the original (which is kept)."""
+    import shutil
+
+    from hookyard_engine.brands import kit_extra, read_brand
+    from hookyard_engine.departments.creators import face_box
+    from hookyard_engine.departments.edit import EditInputs, LabelOpts, edit_video, framing_for, spec_notices, vocab_hint
+    from hookyard_engine.media import footage as fm, safe
+    from hookyard_engine.media.cards import cards_from_kit
+    state = Path(a.state)
+    plan = json.loads((state / "plan" / "plan.json").read_text())
+    prep = json.loads((state / "plan" / "prepare.json").read_text())
+    env_setup(state, plan["slug"])
+    st = {**prep, "step": "remake-finish", "ok": False, "error_classes": list(prep.get("error_classes", []))}
+    t0 = time.monotonic()
+    work = state / "remake"
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        shard_recs = [json.loads(p.read_text()) for p in sorted(Path(a.clips).glob("**/shard*.json"))]
+        files = []
+        for c in plan["clips"]:
+            f = next(iter(Path(a.clips).glob(f"**/{c['key']}.mp4")), None)
+            if f is None:
+                raise RuntimeError(f"clip {c['key']} was not filmed (missing from the film jobs' artifacts)")
+            got = _dur(f)
+            if abs(got - float(c["duration_s"])) > 0.12:
+                raise RuntimeError(f"clip {c['key']} is {got:.2f}s but its audio is {c['duration_s']:.2f}s")
+            files.append(f)
+        voice = state / "plan" / plan["voice_wav"]
+        footage = work / "footage.mp4"
+        dur = fm.join_clips(files, voice, footage, comment="ai_generated_presenter=true")
+        st["footage_s"] = round(dur, 3)
+        face = face_box(footage)
+        st["face"] = face
+        try:
+            sys.path.insert(0, str(ROOT / "ci"))
+            from m3_sync_score import score_video
+            st["sync_score"] = score_video(str(footage))
+        except Exception as exc:  # noqa: BLE001 - measurement only
+            st["sync_score"] = {"error": type(exc).__name__}
+        data = read_brand(brand_file(plan["slug"]))
+        extra = kit_extra(data)
+        product = data["product"]["name"]
+        broll = []
+        if extra.get("cutaway_cards"):
+            broll = cards_from_kit(extra["cutaway_cards"], [str(x) for x in data["allowed_claims"]], work / "cards", product)
+        inp = EditInputs(str(footage), str(voice), plan["shots"], broll=broll, music=extra.get("music"),
+                         vocab=vocab_hint(product, extra.get("caption_hint")),
+                         label=LabelOpts(safe.resolve_ai_label(None, plan["avatar"]), safe.label_position(None, extra.get("label_position"))),
+                         music_seed=int(plan["script_id"]), framing=framing_for(face), notices=spec_notices(extra))
+        base = edit_video(inp, work / "edit")
+        g = base.gates
+        st["base_video"] = {"duration_s": base.duration_s, "gates_ok": g["ok"], "failed_gates": g.get("failed", []),
+                            "gates": {k: (v.get("ok") if isinstance(v, dict) else v) for k, v in (g.get("gates") or {}).items()},
+                            "measured": g.get("measured"), "wer": base.wer, "cards": base.broll, "notices": base.notices,
+                            "attempts": [x.get("failed") for x in base.attempts], "framing": base.framing,
+                            "edit_timings": (base.timings or {}).get("steps") if isinstance(base.timings, dict) else None,
+                            "spec_test": True}
+        folder = Path(os.environ["HOOKYARD_SAMPLES_DIR"]) / os.environ["HOOKYARD_SAMPLES_FOLDER"]
+        folder.mkdir(parents=True, exist_ok=True)
+        out = folder / plan["out_file"]
+        shutil.copyfile(base.path, out)
+        if out.stat().st_size > 8_000_000:
+            raise RuntimeError(f"{out.name} is {out.stat().st_size} bytes (over the 8 MB samples limit)")
+        contact_sheet(out, [], folder / (Path(plan["out_file"]).stem + "-contact.jpg"))
+        footage_s = sum(r["footage_s"] for r in shard_recs)
+        compute = sum(r["compute_s"] for r in shard_recs)
+        load = [r.get("load_s") or 0 for r in shard_recs]
+        st["presenter"] = {"route": f"{plan['avatar']} (GitHub Actions CPU, no Modal)", "engine": plan["engine"],
+                           "presenter": plan["presenter"], "clips": len(plan["clips"]), "shards": len(shard_recs),
+                           "footage_filmed_s": round(footage_s, 2), "compute_s": round(compute, 1), "model_load_s": load,
+                           "compute_s_per_footage_s": round(compute / footage_s, 1) if footage_s else None,
+                           "per_clip": [c for r in shard_recs for c in r["clips"]], "nproc": [r.get("nproc") for r in shard_recs]}
+        minutes = job_minutes(a)
+        st["runner_minutes"] = {"jobs": minutes, "total_billed": sum(m["billed_min"] for m in minutes.values()),
+                                "film_billed": sum(m["billed_min"] for k, m in minutes.items() if k.startswith("film")),
+                                "note": "finish job measured up to the report step; billing rounds each job up to the minute"}
+        st["samples"] = {"folder": os.environ["HOOKYARD_SAMPLES_FOLDER"],
+                         "files": {f.name: f.stat().st_size for f in sorted(folder.iterdir())}}
+        st["gates_ok"] = bool(g["ok"])
+        st["ok"] = bool(g["ok"])
+    except Exception as exc:  # noqa: BLE001
+        st["error_classes"].append(type(exc).__name__)
+        st["error"] = {"class": type(exc).__name__, "message": scrub(exc),
+                       "where": [f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(exc.__traceback__)[-4:]]}
+    finally:
+        st["finish_wall_s"] = round(time.monotonic() - t0, 1)
+        st["finished_at"] = now().isoformat()
+        Path(a.status).write_text(json.dumps(st, indent=2, sort_keys=True, default=str))
+        print(json.dumps({k: st.get(k) for k in ("ok", "error", "base_video", "presenter")}, indent=1, default=str)[:3000])
+    return 0 if st["ok"] else 1
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -595,10 +796,28 @@ def main(argv=None) -> int:
     z.add_argument("--clips", default="clips")
     z.add_argument("--status", default="make-video.json")
     z.add_argument("--timings", default="timings")
+    r = sub.add_parser("remake-prepare")
+    r.add_argument("--remake", required=True, help="ci/remakes/<name>.json")
+    r.add_argument("--avatar", default="local_motion")
+    r.add_argument("--state", default="state")
+    r.add_argument("--s-per-s", default=os.environ.get("HOOKYARD_LOCAL_S_PER_S") or "110")
+    r.add_argument("--load-s", default=os.environ.get("HOOKYARD_LOCAL_LOAD_S") or "30")
+    r.add_argument("--max-shard-min", default="25")
+    r.add_argument("--max-shards", default="6")
+    r.add_argument("--max-runner-minutes", default="150")
+    r.add_argument("--matrix-out", default="matrix.json")
+    rf = sub.add_parser("remake-finish")
+    rf.add_argument("--state", default="state")
+    rf.add_argument("--clips", default="clips")
+    rf.add_argument("--status", default="make-video-remake.json")
+    rf.add_argument("--timings", default="timings")
     a = ap.parse_args(argv)
     if not re.match(r"^[a-z0-9][a-z0-9-]{1,62}$", getattr(a, "slug", "x-x") or ""):
         raise SystemExit("bad slug")
-    return {"prepare": cmd_prepare, "film": cmd_film, "finish": cmd_finish}[a.cmd](a)
+    if not re.match(r"^[a-z0-9][a-z0-9-]{1,62}$", getattr(a, "remake", "x-x") or ""):
+        raise SystemExit("bad remake name")
+    return {"prepare": cmd_prepare, "film": cmd_film, "finish": cmd_finish, "remake-prepare": cmd_remake_prepare,
+            "remake-finish": cmd_remake_finish}[a.cmd](a)
 
 
 if __name__ == "__main__":

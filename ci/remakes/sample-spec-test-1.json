@@ -1,0 +1,37 @@
+{
+ "what": "A sample video for the fictional sample brand (Lumavale Skin Studio, brands/sample-spec-test.json): a hand-written script in the shape the script writer produces (hook, situation, two points, call to action), using only the kit's allowed claims; re-checked by the claims gate in remake-prepare. Synthetic presenter, never published.",
+ "slug": "sample-spec-test",
+ "script_id": 1,
+ "presenter": "h01",
+ "voice_id": "bf_emma",
+ "voice_duration_s": null,
+ "out_file": "video-sample-motion.mp4",
+ "shots": [
+  {
+   "beat": "hook",
+   "line": "Check your skincare routine against a written guide.",
+   "shot": "Presenter to camera, plain wall behind."
+  },
+  {
+   "beat": "situation",
+   "line": "You want to understand why some steps feel different. You look for a way to ground your choices. You seek out structured guidance.",
+   "shot": "Presenter to camera."
+  },
+  {
+   "beat": "point",
+   "line": "The guide includes a simple morning and evening routine. You upload photos and receive your guide within 14 days.",
+   "shot": "Presenter to camera."
+  },
+  {
+   "beat": "point",
+   "line": "You get an updated guide each year. Membership is yearly and you can cancel anytime.",
+   "shot": "Presenter to camera."
+  },
+  {
+   "beat": "cta",
+   "line": "See how the guide works at lumavale.example",
+   "shot": "Presenter to camera."
+  }
+ ],
+ "body": "Check your skincare routine against a written guide. You want to understand why some steps feel different. You look for a way to ground your choices. You seek out structured guidance. The guide includes a simple morning and evening routine. You upload photos and receive your guide within 14 days. You get an updated guide each year. Membership is yearly and you can cancel anytime. See how the guide works at lumavale.example"
+}
