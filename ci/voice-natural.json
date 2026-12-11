@@ -1,0 +1,12 @@
+{
+  "branch": "voice-natural",
+  "commit": "f42bf105bc13957c87f3255e0af19d7857442e9b",
+  "failed": 0,
+  "failed_tests": [],
+  "failed_tests_more": 0,
+  "ok": true,
+  "passed": 632,
+  "skipped": 11,
+  "total": 643,
+  "ts": "2026-12-11T21:56:19.216918+00:00"
+}
