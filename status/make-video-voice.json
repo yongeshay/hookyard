@@ -1,0 +1,331 @@
+{
+  "workflow": "make-video",
+  "step": "prepare",
+  "slug": "sample-spec-test",
+  "nonce": "q2",
+  "mode": "voice",
+  "ok": true,
+  "started_at": "2026-12-12T12:48:13.996540+00:00",
+  "error_classes": [],
+  "sandbox": true,
+  "modal": "not used",
+  "profile": {
+    "profile_id": 4,
+    "created": true,
+    "kit_id": 6,
+    "changed": true,
+    "slug": "sample-spec-test",
+    "spec_test": true,
+    "banned_categories": [
+      "shaming",
+      "outcome promise",
+      "price",
+      "social proof",
+      "comparison or superlative",
+      "medical or treatment",
+      "minors"
+    ],
+    "is_demo": false
+  },
+  "batch_key": "58aae1ca5cf4",
+  "recheck": {
+    "hooks": [],
+    "scripts": []
+  },
+  "hooks": {
+    "approved": [
+      {
+        "id": 229,
+        "text": "What does a daily skincare routine actually need?",
+        "angle": "curiosity"
+      },
+      {
+        "id": 230,
+        "text": "How many steps belong in a proper evening routine?",
+        "angle": "curiosity"
+      },
+      {
+        "id": 231,
+        "text": "Where does your skincare guide arrive after fourteen days?",
+        "angle": "curiosity"
+      },
+      {
+        "id": 232,
+        "text": "Check your morning routine before you leave the house.",
+        "angle": "how-to"
+      },
+      {
+        "id": 233,
+        "text": "Send a message to the care team from your dashboard today.",
+        "angle": "how-to"
+      },
+      {
+        "id": 234,
+        "text": "Upload your photos right after breakfast this morning.",
+        "angle": "how-to"
+      },
+      {
+        "id": 235,
+        "text": "What does a daily skincare routine actually require?",
+        "angle": "myth"
+      },
+      {
+        "id": 236,
+        "text": "How many steps belong in a morning routine?",
+        "angle": "myth"
+      },
+      {
+        "id": 237,
+        "text": "How much time do daily skincare habits take?",
+        "angle": "myth"
+      },
+      {
+        "id": 238,
+        "text": "Review your morning routine while the coffee brews.",
+        "angle": "routine"
+      },
+      {
+        "id": 239,
+        "text": "Check your evening routine right before bed tonight.",
+        "angle": "routine"
+      },
+      {
+        "id": 240,
+        "text": "Open your dashboard during your Sunday planning session.",
+        "angle": "routine"
+      }
+    ],
+    "rejected": []
+  },
+  "scripts": [
+    {
+      "id": 49,
+      "status": "approved",
+      "angle": "curiosity",
+      "words": 72,
+      "rewritten": false,
+      "text": "What does a daily skincare routine actually need? You answer a few questions about your routine and goals. Then you upload photos from a few angles. Finally you wait for your guide. The guide covers more than 40 skin checkpoints. You can review each section at your own pace. The guidance focuses on everyday skincare habits. You read the notes while sitting by the window. See how the guide works at lumavale.example",
+      "beats": [
+        {
+          "beat": "hook",
+          "line": "What does a daily skincare routine actually need?",
+          "shot": "Presenter holding a small notebook in a well lit room."
+        },
+        {
+          "beat": "situation",
+          "line": "You answer a few questions about your routine and goals. Then you upload photos from a few angles. Finally you wait for your guide.",
+          "shot": "Presenter sits at a wooden table looking down at notes."
+        },
+        {
+          "beat": "point",
+          "line": "The guide covers more than 40 skin checkpoints. You can review each section at your own pace.",
+          "shot": "Presenter gestures toward an open notebook."
+        },
+        {
+          "beat": "point",
+          "line": "The guidance focuses on everyday skincare habits. You read the notes while sitting by the window.",
+          "shot": "Presenter turns a page in the notebook."
+        },
+        {
+          "beat": "cta",
+          "line": "See how the guide works at lumavale.example",
+          "shot": "Presenter smiles and looks directly at the camera."
+        }
+      ],
+      "reject_reasons": []
+    },
+    {
+      "id": 50,
+      "status": "approved",
+      "angle": "how-to",
+      "words": 74,
+      "rewritten": false,
+      "text": "Check your morning routine before you leave the house. You share your current routine with the studio team. Next you upload photos from a few angles. Then you receive your guide. You upload photos and receive your guide within 14 days. You check your email for the new message. The guide includes a simple morning and evening routine. You read through the clear steps on the page. See how the guide works at lumavale.example",
+      "beats": [
+        {
+          "beat": "hook",
+          "line": "Check your morning routine before you leave the house.",
+          "shot": "Presenter standing near a clean bathroom counter."
+        },
+        {
+          "beat": "situation",
+          "line": "You share your current routine with the studio team. Next you upload photos from a few angles. Then you receive your guide.",
+          "shot": "Presenter picks up a small glass jar and sets it down."
+        },
+        {
+          "beat": "point",
+          "line": "You upload photos and receive your guide within 14 days. You check your email for the new message.",
+          "shot": "Presenter taps a finger gently on the counter surface."
+        },
+        {
+          "beat": "point",
+          "line": "The guide includes a simple morning and evening routine. You read through the clear steps on the page.",
+          "shot": "Presenter opens a folded paper guide."
+        },
+        {
+          "beat": "cta",
+          "line": "See how the guide works at lumavale.example",
+          "shot": "Presenter looks forward with a calm expression."
+        }
+      ],
+      "reject_reasons": []
+    },
+    {
+      "id": 51,
+      "status": "approved",
+      "angle": "myth",
+      "words": 66,
+      "rewritten": true,
+      "text": "What does a daily skincare routine actually require? You tell the studio about your daily habits and goals. Then you upload photos from a few angles. Soon your guide arrives. The guidance focuses on everyday skincare habits. You read through the notes on your morning steps. Membership is yearly and you can cancel anytime. You check the settings page. See how the guide works at lumavale.example",
+      "beats": [
+        {
+          "beat": "hook",
+          "line": "What does a daily skincare routine actually require?",
+          "shot": "Presenter seated by a window holding a notebook."
+        },
+        {
+          "beat": "situation",
+          "line": "You tell the studio about your daily habits and goals. Then you upload photos from a few angles. Soon your guide arrives.",
+          "shot": "Presenter looks down at a paper guide."
+        },
+        {
+          "beat": "point",
+          "line": "The guidance focuses on everyday skincare habits. You read through the notes on your morning steps.",
+          "shot": "Presenter turns a page in the open guide."
+        },
+        {
+          "beat": "point",
+          "line": "Membership is yearly and you can cancel anytime. You check the settings page.",
+          "shot": "Presenter taps a finger gently on the desk."
+        },
+        {
+          "beat": "cta",
+          "line": "See how the guide works at lumavale.example",
+          "shot": "Presenter gestures toward the camera."
+        }
+      ],
+      "reject_reasons": []
+    }
+  ],
+  "scripts_ranked": [
+    51,
+    49,
+    50
+  ],
+  "chosen": {
+    "script_id": 51,
+    "hook": "What does a daily skincare routine actually require?",
+    "text": "What does a daily skincare routine actually require? You tell the studio about your daily habits and goals. Then you upload photos from a few angles. Soon your guide arrives. The guidance focuses on everyday skincare habits. You read through the notes on your morning steps. Membership is yearly and you can cancel anytime. You check the settings page. See how the guide works at lumavale.example",
+    "words": 66,
+    "angle": "myth"
+  },
+  "voice": {
+    "model": null,
+    "split": null,
+    "tempo": 1.0,
+    "engine": "kokoro-82m+director",
+    "fallback": {
+      "style": "natural",
+      "voice": "af_bella",
+      "plugin": "kokoro_directed",
+      "reason": "the take could not be cut: parts overlap in time",
+      "requested": "gemini_tts"
+    },
+    "requests": 1,
+    "voice_id": "af_bella",
+    "cache_hit": null,
+    "daily_used": null,
+    "daily_limit": null,
+    "request_log": [
+      {
+        "s": 9.3,
+        "http": 200,
+        "model": "gemini-3.8-flash-tts",
+        "shape": "interactions",
+        "status": null
+      }
+    ],
+    "timing_source": "whisper.cpp"
+  },
+  "llm": {
+    "plugin": "gemini",
+    "calls": 8,
+    "retries": 0,
+    "model": "gemini-3.5-flash-lite"
+  },
+  "stages": {
+    "trends.scan": {
+      "runs": 1,
+      "wall_s": 3.1,
+      "failed": 0
+    },
+    "scripts.hooks": {
+      "runs": 1,
+      "wall_s": 14.3,
+      "failed": 0
+    },
+    "scripts.scripts": {
+      "runs": 1,
+      "wall_s": 15.5,
+      "failed": 0
+    },
+    "creators.cast": {
+      "runs": 1,
+      "wall_s": 0.8,
+      "failed": 0
+    },
+    "voice.synthesize": {
+      "runs": 1,
+      "wall_s": 42.8,
+      "failed": 0
+    }
+  },
+  "job_runs": [
+    {
+      "type": "trends.scan",
+      "job_id": 71,
+      "wall_s": 3.1,
+      "status": "done",
+      "attempts": 1,
+      "error_class": null,
+      "error": null
+    },
+    {
+      "type": "scripts.hooks",
+      "job_id": 72,
+      "wall_s": 14.3,
+      "status": "done",
+      "attempts": 1,
+      "error_class": null,
+      "error": null
+    },
+    {
+      "type": "scripts.scripts",
+      "job_id": 73,
+      "wall_s": 15.5,
+      "status": "done",
+      "attempts": 1,
+      "error_class": null,
+      "error": null
+    },
+    {
+      "type": "creators.cast",
+      "job_id": 74,
+      "wall_s": 0.8,
+      "status": "done",
+      "attempts": 1,
+      "error_class": null,
+      "error": null
+    },
+    {
+      "type": "voice.synthesize",
+      "job_id": 75,
+      "wall_s": 42.8,
+      "status": "done",
+      "attempts": 1,
+      "error_class": null,
+      "error": null
+    }
+  ],
+  "wall_s": 79.9
+}
