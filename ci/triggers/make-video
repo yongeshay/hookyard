@@ -6,3 +6,4 @@ renderer=full
 voice=gemini_tts
 gemini_daily=6
 max_minutes=150
+samples=quality-v2

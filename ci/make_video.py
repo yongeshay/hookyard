@@ -577,6 +577,12 @@ def samples(state_dir: Path, plan: dict, video, variants, store) -> dict:
     vars_ = [f for f in files if f.name.startswith("variant-")]
     if base:
         contact_sheet(base[0], vars_, folder / "contact_sheet.jpg")
+    try:     # per video: 12 frames across it and 6 consecutive face crops (for looking at softness, teeth, joins)
+        from presenter_metrics import contact_sheets
+        for f in files:
+            contact_sheets(str(f), str(folder / f.stem), run_at_s=min(_dur(f) / 2, 10.0))
+    except Exception as exc:  # noqa: BLE001 - review media only
+        print("per-video sheets skipped:", type(exc).__name__, scrub(exc))
     return {"folder": os.environ["HOOKYARD_SAMPLES_FOLDER"], "files": {f.name: f.stat().st_size for f in sorted(folder.iterdir())}}
 
 
