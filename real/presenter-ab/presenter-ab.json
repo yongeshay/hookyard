@@ -1,0 +1,306 @@
+{
+ "what": "presenter bake-off: same portrait, same voice clip, each engine on the same CPU machine; measures are proxies (ci/presenter_metrics.py)",
+ "presenter": "h01",
+ "voice": {
+  "clip_s": 8.24,
+  "voice_id": "bf_emma",
+  "text": "Check your skincare routine against a written guide. You want to understand why some steps feel different. You look for a way to ground your choices.",
+  "source": "kokoro"
+ },
+ "machine": {
+  "nproc": 4,
+  "cpu": "AMD EPYC 9V45 96-Core Processor"
+ },
+ "candidates": {
+  "musetalk": {
+   "frames": 206,
+   "fps": 25.0,
+   "duration_s": 8.24,
+   "face_found_fraction": 1.0,
+   "head_pose_std_deg": {
+    "yaw": 0.09,
+    "pitch": 0.19,
+    "roll": 0.35
+   },
+   "head_pose_range_deg": {
+    "yaw": 0.26,
+    "pitch": 0.64,
+    "roll": 0.99
+   },
+   "head_pose_jerk_deg_per_frame": 0.029,
+   "blinks": {
+    "count": 0,
+    "per_minute": 0.0,
+    "at_s": [],
+    "ear_median": 0.329
+   },
+   "mouth": {
+    "open_p95_minus_p5": 0.0668,
+    "open_max": 0.0875,
+    "open_median": 0.0441,
+    "unit": "inner-lip gap / inter-ocular distance"
+   },
+   "sync_proxy": {
+    "sync_r": 0.18,
+    "best_lag_frames": 2,
+    "null_r": 0.068,
+    "pass": false,
+    "margin_over_chance": 0.112
+   },
+   "identity_shape_drift_pct_iod": {
+    "median": 0.64,
+    "p95": 0.71,
+    "reference": "source portrait"
+   },
+   "flicker": {
+    "background_mean_abs_diff": 0.029,
+    "face_second_diff": 1.187
+   },
+   "mouth_sharpness": {
+    "laplacian_var_median": 29.2,
+    "vs_source": 0.34
+   },
+   "compute_s_per_footage_s": 35.6,
+   "compute": {
+    "compute_s": 293.6,
+    "footage_s": 8.24,
+    "shards": 1,
+    "load_s": [
+     3.39
+    ],
+    "per_shard": [
+     {
+      "load_s": 3.39,
+      "prep_s": 0.0,
+      "audio_s": 12.91,
+      "infer_s": 265.44,
+      "blend_encode_s": 4.42,
+      "render_s": 282.82
+     }
+    ]
+   },
+   "note": "proxies only (see ci/presenter_metrics.py): none of these says whether the clip looks good",
+   "what": "MuseTalk 1.5 on the still portrait (mouth region only) + idle sway: the current free route",
+   "engine": "musetalk-local-taesd",
+   "joins": null,
+   "file": "musetalk.mp4",
+   "file_bytes": 629527,
+   "contact_sheets": [
+    "musetalk_spread.jpg",
+    "musetalk_run.jpg"
+   ]
+  },
+  "motion-realtime": {
+   "frames": 206,
+   "fps": 25.0,
+   "duration_s": 8.24,
+   "face_found_fraction": 1.0,
+   "head_pose_std_deg": {
+    "yaw": 1.56,
+    "pitch": 1.73,
+    "roll": 1.13
+   },
+   "head_pose_range_deg": {
+    "yaw": 4.48,
+    "pitch": 5.89,
+    "roll": 3.95
+   },
+   "head_pose_jerk_deg_per_frame": 0.158,
+   "blinks": {
+    "count": 0,
+    "per_minute": 0.0,
+    "at_s": [],
+    "ear_median": 0.308
+   },
+   "mouth": {
+    "open_p95_minus_p5": 0.1652,
+    "open_max": 0.2218,
+    "open_median": 0.065,
+    "unit": "inner-lip gap / inter-ocular distance"
+   },
+   "sync_proxy": {
+    "sync_r": 0.348,
+    "best_lag_frames": 2,
+    "null_r": 0.06,
+    "pass": true,
+    "margin_over_chance": 0.288
+   },
+   "identity_shape_drift_pct_iod": {
+    "median": 1.67,
+    "p95": 2.42,
+    "reference": "source portrait"
+   },
+   "flicker": {
+    "background_mean_abs_diff": 0.001,
+    "face_second_diff": 4.017
+   },
+   "mouth_sharpness": {
+    "laplacian_var_median": 34.9,
+    "vs_source": 0.41
+   },
+   "compute_s_per_footage_s": 54.3,
+   "compute": {
+    "compute_s": 447.6,
+    "footage_s": 8.24,
+    "shards": 1,
+    "load_s": [
+     1.09
+    ],
+    "per_shard": [
+     {
+      "load_s": 1.09,
+      "prep_s": 4.52,
+      "motion_s": 14.9,
+      "infer_s": 422.09,
+      "blend_encode_s": 4.88,
+      "render_s": 446.42,
+      "timeline_motion_s": null
+     }
+    ]
+   },
+   "note": "proxies only (see ci/presenter_metrics.py): none of these says whether the clip looks good",
+   "what": "Ampixa talkinghead (distilled Ditto + LivePortrait), realtime renderer, gestures auto",
+   "engine": "talkinghead-local-realtime",
+   "joins": null,
+   "file": "motion-realtime.mp4",
+   "file_bytes": 432505,
+   "contact_sheets": [
+    "motion-realtime_spread.jpg",
+    "motion-realtime_run.jpg"
+   ]
+  },
+  "motion-full": {
+   "frames": 206,
+   "fps": 25.0,
+   "duration_s": 8.24,
+   "face_found_fraction": 1.0,
+   "head_pose_std_deg": {
+    "yaw": 1.46,
+    "pitch": 1.56,
+    "roll": 1.18
+   },
+   "head_pose_range_deg": {
+    "yaw": 4.51,
+    "pitch": 5.14,
+    "roll": 4.13
+   },
+   "head_pose_jerk_deg_per_frame": 0.159,
+   "blinks": {
+    "count": 1,
+    "per_minute": 7.3,
+    "at_s": [
+     2.76
+    ],
+    "ear_median": 0.312
+   },
+   "mouth": {
+    "open_p95_minus_p5": 0.1748,
+    "open_max": 0.2331,
+    "open_median": 0.0673,
+    "unit": "inner-lip gap / inter-ocular distance"
+   },
+   "sync_proxy": {
+    "sync_r": 0.316,
+    "best_lag_frames": 2,
+    "null_r": 0.07,
+    "pass": true,
+    "margin_over_chance": 0.246
+   },
+   "identity_shape_drift_pct_iod": {
+    "median": 1.53,
+    "p95": 2.34,
+    "reference": "source portrait"
+   },
+   "flicker": {
+    "background_mean_abs_diff": 0.001,
+    "face_second_diff": 4.296
+   },
+   "mouth_sharpness": {
+    "laplacian_var_median": 60.6,
+    "vs_source": 0.71
+   },
+   "compute_s_per_footage_s": 99.4,
+   "compute": {
+    "compute_s": 818.7,
+    "footage_s": 8.24,
+    "shards": 2,
+    "load_s": [
+     1.21,
+     1.17
+    ],
+    "per_shard": [
+     {
+      "load_s": 1.21,
+      "prep_s": 0.0,
+      "motion_s": 0.0,
+      "infer_s": 451.21,
+      "blend_encode_s": 1.87,
+      "render_s": 453.12,
+      "timeline_motion_s": 12.9
+     },
+     {
+      "load_s": 1.17,
+      "prep_s": 0.0,
+      "motion_s": 0.0,
+      "infer_s": 331.28,
+      "blend_encode_s": 1.42,
+      "render_s": 332.73,
+      "timeline_motion_s": 12.58
+     }
+    ]
+   },
+   "note": "proxies only (see ci/presenter_metrics.py): none of these says whether the clip looks good",
+   "what": "Ampixa talkinghead with Ditto's original (full) decoder, gestures auto",
+   "engine": "talkinghead-local-full",
+   "joins": {
+    "cut_frames": [
+     103
+    ],
+    "diff_at_cut": [
+     0.608
+    ],
+    "median_diff": 0.335,
+    "ratio": [
+     1.82
+    ]
+   },
+   "file": "motion-full.mp4",
+   "file_bytes": 452870,
+   "contact_sheets": [
+    "motion-full_spread.jpg",
+    "motion-full_run.jpg"
+   ]
+  }
+ },
+ "runner_minutes": {
+  "jobs": {
+   "film-musetalk-0": {
+    "wall_min": 7.73,
+    "billed_min": 8
+   },
+   "film-motion-full-0": {
+    "wall_min": 9.18,
+    "billed_min": 10
+   },
+   "film-motion-full-1": {
+    "wall_min": 6.93,
+    "billed_min": 7
+   },
+   "film-motion-realtime-0": {
+    "wall_min": 8.7,
+    "billed_min": 9
+   },
+   "report": {
+    "wall_min": 0.89,
+    "billed_min": 2
+   }
+  },
+  "total_billed": 37,
+  "note": "+1 for the params job; billing rounds each job up to the minute"
+ },
+ "github": {
+  "sha": "fa8b24aee28083b183a2f09d9d823ae230f07c9a",
+  "ref": "presenter-motion",
+  "run_id": "48883938945"
+ }
+}
