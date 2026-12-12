@@ -1,0 +1,12 @@
+{
+  "branch": "quality-v2",
+  "commit": "28dc2ef1f8f6b9bfea1dadff8629429f91ffb74d",
+  "failed": 0,
+  "failed_tests": [],
+  "failed_tests_more": 0,
+  "ok": true,
+  "passed": 641,
+  "skipped": 12,
+  "total": 653,
+  "ts": "2026-12-12T12:39:56.641648+00:00"
+}
