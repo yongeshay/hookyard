@@ -63,14 +63,29 @@ def synthesize(ctx, payload):
     product, prons = _kit_speech(ctx)
     lo, hi = READ_WINDOW_S
     directed = bool(getattr(voice, "directed", False))
+    hooks = list(variant_hooks(ctx.conn, ctx.profile_id, payload["batch_key"], script["hook_id"], payload.get("variants", 20)))
+    hook_audio_media: dict[str, object] = {}
     if directed:      # the read director: sentence by sentence, beat pauses, energy per beat, brand pronunciations
         shots = [{"beat": x.get("beat"), "line": x.get("line")} for x in (script.get("shots") or [])]
-        audio = voice.read_script({"shots": shots, "body": script["body"]}, voice_id, pronunciations=prons, product_name=product)
+        if hasattr(voice, "read_bundle"):      # one request for the script AND its alternative hook lines (Gemini TTS: the free tier allows about 10 a day)
+            audio, hook_audio_media = voice.read_bundle({"shots": shots, "body": script["body"]}, [(str(h["id"]), h["text"].strip()) for h in hooks],
+                                                        voice_id, pronunciations=prons, product_name=product)
+        else:
+            audio = voice.read_script({"shots": shots, "body": script["body"]}, voice_id, pronunciations=prons, product_name=product)
         speed = 1.0
         from .. import direction
         ctx.log("Read director", direction.direct({"shots": shots, "body": script["body"]}, pronunciations=prons, product_name=product).describe()
                 + f"; style {audio.meta.get('style')}, pauses x{audio.meta.get('pause_scale')}, timings {audio.meta.get('timing_source')}")
+        if audio.meta.get("fallback"):
+            fb = audio.meta["fallback"]
+            ctx.log("Read director", f"FALLBACK: {fb.get('requested', 'the chosen voice')} was not used ({fb.get('reason')}); "
+                                     f"read by {fb.get('plugin')} ({fb.get('voice')}, {fb.get('style')})")
+        elif audio.meta.get("requests_used") is not None:
+            ctx.log("Read director", f"{audio.meta.get('engine')} {audio.meta.get('model')}: {audio.meta.get('requests_used')} request(s) "
+                                     f"for this video (cache hit: {audio.meta.get('cache_hit')}), {audio.meta.get('daily_used')} of "
+                                     f"{audio.meta.get('daily_limit')} today")
         text = ""
+        voice_id = audio.meta.get("voice_id") or voice_id       # a fallback voice reads under its own name
     else:
         ctx.log("Read director", "read direction set: presenter voice, upbeat, direct; one take per line")
         text = speakable(spoken_text(script), product, prons)
@@ -94,9 +109,9 @@ def synthesize(ctx, payload):
     track_id = ctx.insert("voice_tracks", script_id=script["id"], voice_id=voice_id, storage_uri=uri,
                           duration_s=audio.duration_s)
     hook_audio = {}
-    for h in variant_hooks(ctx.conn, ctx.profile_id, payload["batch_key"], script["hook_id"], payload.get("variants", 20)):
+    for h in hooks:
         if directed:
-            a = voice.read_line(h["text"].strip(), voice_id, pronunciations=prons, product_name=product)
+            a = hook_audio_media.get(str(h["id"])) or voice.read_line(h["text"].strip(), voice_id, pronunciations=prons, product_name=product)
         else:
             line = speakable(h["text"].strip(), product, prons)
             line = line if line[-1:] in ".!?" else line + "."
@@ -109,5 +124,11 @@ def synthesize(ctx, payload):
     ctx.next_job("creators.render", {**payload, "voice_id": voice_id, "voice_track_id": track_id, "voice_uri": uri,
                                      "voice_s": audio.duration_s, "voice_mime": audio.mime, "voice_words": words,
                                      "hook_audio": hook_audio, **({"voice_pauses": audio.meta["voice_pauses"]} if audio.meta.get("voice_pauses") else {})}, str(script["id"]))
+    meta = audio.meta
     return {"voice_track_id": track_id, "duration_s": audio.duration_s, "speed": speed, "hooks_read": len(hook_audio),
-            "timed_words": timed}
+            "timed_words": timed,
+            "voice": {"engine": meta.get("engine"), "voice_id": voice_id, "model": meta.get("model"), "requests": meta.get("requests_used"),
+                      "cache_hit": meta.get("cache_hit"), "timing_source": meta.get("timing_source"), "split": meta.get("split"),
+                      "tempo": meta.get("tempo"), "daily_used": meta.get("daily_used"), "daily_limit": meta.get("daily_limit"),
+                      "request_log": [{k: r.get(k) for k in ("model", "shape", "http", "status", "s")} for r in (meta.get("request_log") or (meta.get("fallback") or {}).get("request_log") or [])],
+                      "fallback": meta.get("fallback") and {k: v for k, v in meta["fallback"].items() if k != "request_log"}}}

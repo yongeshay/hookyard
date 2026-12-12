@@ -4,10 +4,14 @@ Select with HOOKYARD_VOICE=gemini_tts. Needs GEMINI_API_KEY (the repo's Actions 
 The free tier allows only about 10 TTS requests a day (reported for gemini-3.8-flash-tts: 3 requests a minute, 10 a day), so
 this plug-in is built around that:
   * the WHOLE script goes out in ONE request (the director's spoken text; a style note and a voice name), never per sentence;
+  * the alternative hook lines ride in the SAME request (`read_bundle`: the base script, then each hook line as a paragraph of its
+    own; the audio is cut afterwards at the gaps whisper.cpp finds): ONE request per video however many variants it has;
   * the answer is cached on disk by (voice, style, text); a repeat costs no request;
   * 429 with a long retry delay (quota used up) moves on to the next model at once; 503 and short 429 are retried twice with
     backoff, then the next model; every attempt counts, is logged, and is capped (HOOKYARD_GEMINI_TTS_MAX_REQUESTS, default 3
-    per read; a per-day counter in the cache folder refuses more than HOOKYARD_GEMINI_TTS_DAILY, default 8);
+    per read; a per-day ledger (HOOKYARD_GEMINI_LEDGER, default a file in the cache folder; the workflows keep it on the ci-status branch so
+    it survives between runs; the day is the Pacific-time day, when Google's daily quota resets) refuses more than
+    HOOKYARD_GEMINI_TTS_DAILY, default 8);
   * when nothing works the read falls back to a local voice (HOOKYARD_GEMINI_TTS_FALLBACK, default `kokoro_directed`, style
     natural, af_heart) and says so in `meta["fallback"]`.
 Two request shapes exist in Google's docs: `interactions` (the 3.8 models; the style travels as a `speech_metadata` annotation,
@@ -29,6 +33,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from hookyard_engine import direction
@@ -48,6 +53,17 @@ VOICES = [{"id": v, "name": f"Gemini {v} ({desc}, woman)", "group": "woman"} for
            ("Kore", "firm"), ("Callirrhoe", "easy-going"), ("Laomedeia", "upbeat"), ("Vindemiatrix", "gentle")]]
 MAX_PAUSE_S = 0.6
 MAX_TEMPO = 1.08
+DEFAULT_VOICE = "Sulafat"          # the owner's pick after two rounds of A/B clips (voice "A")
+
+
+def quota_day(now: datetime | None = None) -> str:
+    """The day the free-tier quota counts in: Pacific time (the daily quota resets at midnight there)."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return now.astimezone(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001 - no tz database: a fixed UTC-8 is the safe (earlier) reading
+        return (now - timedelta(hours=8)).strftime("%Y-%m-%d")
 
 
 class GeminiTTSError(Exception):
@@ -140,6 +156,15 @@ class Plugin(d.DirectedVoice):
     def engine_label(self) -> str:
         return "gemini-tts"
 
+    def default_voice(self) -> str:
+        return os.environ.get("HOOKYARD_GEMINI_VOICE") or DEFAULT_VOICE
+
+    def cast_voice(self, presenter_id: str, voice_group: str | None = None) -> dict:
+        """One voice for every presenter: the owner's pick (Sulafat; HOOKYARD_GEMINI_VOICE changes it), not a hash of the
+        presenter id. A name that is not in the list of prebuilt women's voices is passed through as is."""
+        want = self.default_voice()
+        return next((dict(v) for v in VOICES if v["id"] == want), {"id": want, "name": f"Gemini {want}", "group": None})
+
     # -- transport ------------------------------------------------------------------------------------------------
     def _post(self, url: str, body: dict, key: str) -> dict:
         req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
@@ -203,24 +228,42 @@ class Plugin(d.DirectedVoice):
 
     # -- the day's request counter (so a rerun never burns the 10-a-day quota blindly) ------------------------------
     def _ledger(self) -> Path:
-        return self.cache_dir / "requests.json"
+        return Path(os.environ.get("HOOKYARD_GEMINI_LEDGER") or (self.cache_dir / "requests.json"))
+
+    def _read_ledger(self) -> dict:
+        try:
+            data = json.loads(self._ledger().read_text())
+        except (OSError, ValueError):
+            return {"days": {}, "log": []}
+        if not isinstance(data, dict):
+            return {"days": {}, "log": []}
+        if "days" not in data:                       # the first format: {"YYYY-MM-DD": n}
+            data = {"days": {k: v for k, v in data.items() if re.fullmatch(r"\d{4}-\d\d-\d\d", str(k))}, "log": []}
+        data.setdefault("log", [])
+        return data
+
+    def _write_ledger(self, data: dict) -> None:
+        path = self._ledger()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        days = dict(sorted(data["days"].items())[-14:])
+        path.write_text(json.dumps({"days": days, "log": data["log"][-60:]}, indent=1, sort_keys=True))
 
     def _used_today(self) -> int:
-        try:
-            data = json.loads(self._ledger().read_text())
-        except (OSError, ValueError):
-            return 0
-        return int(data.get(time.strftime("%Y-%m-%d", time.gmtime()), 0))
+        return int(self._read_ledger()["days"].get(quota_day(), 0))
 
-    def _count(self) -> None:
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            data = json.loads(self._ledger().read_text())
-        except (OSError, ValueError):
-            data = {}
-        day = time.strftime("%Y-%m-%d", time.gmtime())
-        data = {day: int(data.get(day, 0)) + 1}
-        self._ledger().write_text(json.dumps(data))
+    def _count(self, model: str = "", shape: str = "") -> None:
+        data = self._read_ledger()
+        day = quota_day()
+        data["days"][day] = int(data["days"].get(day, 0)) + 1
+        data["log"].append({"t": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "day": day, "model": model, "shape": shape,
+                            "run": os.environ.get("GITHUB_RUN_ID", ""), "http": None})
+        self._write_ledger(data)
+
+    def _count_result(self, http) -> None:
+        data = self._read_ledger()
+        if data["log"]:
+            data["log"][-1]["http"] = http
+            self._write_ledger(data)
 
     def fetch(self, text: str, voice: str) -> tuple[bytes, dict]:
         """WAV bytes (24 kHz) for the whole text, from the cache or ONE request (plus retries and fallbacks)."""
@@ -244,13 +287,14 @@ class Plugin(d.DirectedVoice):
                 shape = self._shape(model, flip)
                 url, body = self._request(model, shape, text, voice)
                 used += 1
-                self._count()
+                self._count(model, shape)
                 t0 = time.monotonic()
                 try:
                     data = self._post(url, body, api_key)
                     wav = self._audio_bytes(data)
                 except GeminiTTSError as exc:
                     last = exc
+                    self._count_result(exc.http or str(exc)[:30])
                     self.requests.append({"model": model, "shape": shape, "http": exc.http, "status": exc.status, "error": str(exc)[:120],
                                           "s": round(time.monotonic() - t0, 1)})
                     if exc.http in (400, 404) and self.api == "auto" and not flip:
@@ -262,6 +306,7 @@ class Plugin(d.DirectedVoice):
                         break                               # quota used up (or still down): next model
                     self._sleep(min(exc.retry_after + 1 if exc.retry_after else 8 * 2 ** attempt, 90))
                     continue
+                self._count_result(200)
                 usage = data.get("usageMetadata") or data.get("usage") or {}
                 self.requests.append({"model": model, "shape": shape, "http": 200, "s": round(time.monotonic() - t0, 1), "usage": usage})
                 info = {"model": model, "shape": shape, "voice": voice, "usage": usage}
@@ -272,9 +317,9 @@ class Plugin(d.DirectedVoice):
         raise last or GeminiTTSError("no model configured")
 
     # -- reading --------------------------------------------------------------------------------------------------
-    def read(self, reading: direction.Reading, voice_id: str | None = None, *, style: str | None = None, seed: int | None = None,
-             window: tuple[float, float] | None = d.READ_WINDOW_S) -> Media:
-        voice = voice_id or self.default_voice()
+    @staticmethod
+    def _paragraphs(reading: direction.Reading) -> str:
+        """The beats of a reading as paragraphs (the sentences of a beat run on, a blank line between beats)."""
         paragraphs, last = [], None
         for u in reading.units:
             if paragraphs and u.beat == last:
@@ -282,7 +327,18 @@ class Plugin(d.DirectedVoice):
             else:
                 paragraphs.append(u.text)
             last = u.beat
-        text = "\n\n".join(paragraphs)
+        return "\n\n".join(paragraphs)
+
+    def _meta(self, voice: str, info: dict, **extra) -> dict:
+        return {"voice_id": voice, "engine": self.engine_label(), "model": info["model"], "api_shape": info["shape"],
+                "cache_hit": info["cache"], "requests_used": info["requests"], "request_log": list(self.requests),
+                "usage": info.get("usage"), "directed": True, "voice_pauses": dict(d.VOICE_PAUSES),
+                "style_note": self.style_note, "fallback": None, "daily_used": self._used_today(), "daily_limit": self.daily_limit, **extra}
+
+    def read(self, reading: direction.Reading, voice_id: str | None = None, *, style: str | None = None, seed: int | None = None,
+             window: tuple[float, float] | None = d.READ_WINDOW_S) -> Media:
+        voice = voice_id or self.default_voice()
+        text = self._paragraphs(reading)
         t0 = time.monotonic()
         try:
             wav, info = self.fetch(text, voice)
@@ -302,20 +358,128 @@ class Plugin(d.DirectedVoice):
         if not words:
             words, source = d.spread_words(reading.text, 0.0, len(x) / RATE), "spread over the whole read"
         return Media(out_wav, duration_s=round(len(x) / RATE, 3), mime="audio/wav",
-                     meta={"words": words, "voice_id": voice, "engine": self.engine_label(), "model": info["model"], "api_shape": info["shape"],
-                           "cache_hit": info["cache"], "requests_used": info["requests"], "request_log": list(self.requests),
-                           "usage": info.get("usage"), "timing_source": source, "tempo": round(tempo, 3), "pauses_s": [round(p, 2) for p in pauses],
-                           "synth_s": round(time.monotonic() - t0, 1), "directed": True, "voice_pauses": dict(d.VOICE_PAUSES),
-                           "style_note": self.style_note, "read_text": text, "fallback": None})
+                     meta=self._meta(voice, info, words=words, timing_source=source, tempo=round(tempo, 3),
+                                     pauses_s=[round(p, 2) for p in pauses], synth_s=round(time.monotonic() - t0, 1), read_text=text))
 
-    def _fallback(self, reading: direction.Reading, window, reason: str) -> Media:
+    # -- the base script and its alternative hook lines in ONE request ---------------------------------------------------
+    def read_bundle(self, script: dict, hooks: list[tuple[str, str]], voice_id: str | None = None, *, pronunciations: dict | None = None,
+                    product_name: str = "", window: tuple[float, float] | None = d.READ_WINDOW_S) -> tuple[Media, dict[str, Media]]:
+        """(base read, {key: read of that hook line}) from ONE request: the script's paragraphs, then every hook line as a paragraph of
+        its own. The take is cut where whisper.cpp hears the last word of one part and the first of the next (the middle of the gap
+        between them); without whisper.cpp the longest silences after the script's share of the take are used (`split` in the meta
+        says which). When the model, the cap or the cut fails, every part is read by the local fallback voice instead."""
+        voice = voice_id or self.default_voice()
+        reading = direction.direct(script, pronunciations=pronunciations, product_name=product_name)
+        hreads = [(k, direction.direct_text(t, beat="hook", pronunciations=pronunciations, product_name=product_name)) for k, t in hooks]
+        text = "\n\n".join([self._paragraphs(reading)] + [self._paragraphs(r) for _, r in hreads])
+        t0 = time.monotonic()
+        try:
+            wav, info = self.fetch(text, voice)
+            parts = self._split(wav, [reading] + [r for _, r in hreads])
+        except GeminiTTSError as exc:
+            return self._fallback_bundle(reading, hreads, window, str(exc))
+        base_pcm, base_words, base_pause = parts[0]
+        tempo = 1.0
+        if window and len(base_pcm) / RATE > window[1]:
+            tempo = min(MAX_TEMPO, len(base_pcm) / RATE / window[1])
+            base_pcm = d.stretch(base_pcm, RATE, tempo)
+            base_words = [{**w, "start": round(w["start"] / tempo, 3), "end": round(w["end"] / tempo, 3)} for w in base_words]
+        common = dict(split=parts.method, timing_source=parts.timing, bundle_parts=len(parts), synth_s=round(time.monotonic() - t0, 1))
+        base = Media(d.wav_bytes(base_pcm, RATE), duration_s=round(len(base_pcm) / RATE, 3), mime="audio/wav",
+                     meta=self._meta(voice, info, words=base_words, tempo=round(tempo, 3), pauses_s=[round(p, 2) for p in base_pause],
+                                     read_text=text, **common))
+        out = {}
+        for (key, r), (pcm, words, _) in zip(hreads, parts[1:]):
+            out[key] = Media(d.wav_bytes(pcm, RATE), duration_s=round(len(pcm) / RATE, 3), mime="audio/wav",
+                             meta=self._meta(voice, {**info, "requests": 0}, words=words, tempo=1.0, pauses_s=[], read_text=r.text,
+                                             shared_request=True, **common))
+        return base, out
+
+    class _Parts(list):
+        method = "whisper.cpp"
+        timing = "whisper.cpp"
+
+    def _split(self, wav: bytes, readings: list[direction.Reading]) -> "Plugin._Parts":
+        """Cut one take into one piece per reading: [(pcm float32 with 10 ms fades, words timed from the piece's start, pauses)]."""
+        import numpy as np
+        raw = pcm_from_wav(wav)
+        x = d.level(d.trim_edges(raw, RATE), 0.55)
+        x, _ = tighten_pauses(x, RATE)
+        spoken = [re.findall(r"[A-Za-z0-9']+", r.text) for r in readings]
+        flat = [w for part in spoken for w in part]
+        words = d.whisper_words(d.wav_bytes(x, RATE), flat)
+        parts = self._Parts()
+        total = len(x) / RATE
+        if words and len(words) == len(flat):
+            edges, i = [], 0
+            for part in spoken:
+                edges.append((words[i]["start"], words[i + len(part) - 1]["end"], words[i:i + len(part)]))
+                i += len(part)
+            cuts = [0.0] + [(edges[k][1] + edges[k + 1][0]) / 2 for k in range(len(edges) - 1)] + [total]
+            if any(edges[k][1] >= edges[k + 1][0] for k in range(len(edges) - 1)):
+                raise GeminiTTSError("the take could not be cut: parts overlap in time")
+            for k, (a, b, ws) in enumerate(edges):
+                lo, hi = max(cuts[k], a - 0.08), min(cuts[k + 1], b + 0.12)
+                seg = d.fade(x[int(lo * RATE):int(hi * RATE)].copy(), RATE)
+                parts.append((seg, [{"word": w["word"], "start": round(w["start"] - lo, 3), "end": round(w["end"] - lo, 3)} for w in ws], []))
+            return parts
+        # no whisper.cpp (or it heard something else): the longest silences after the script's share of the take
+        parts.method, parts.timing = "longest silences", "spread over each part"
+        n = len(readings) - 1
+        hop = int(0.010 * RATE)
+        m = len(x) // hop
+        rms = np.sqrt(np.mean(np.square(x[: m * hop].reshape(m, hop)), axis=1)) + 1e-9
+        quiet = rms < float(np.max(rms)) * 10 ** (-35.0 / 20)
+        runs, i = [], 0
+        while i < m:
+            if quiet[i]:
+                j = i
+                while j < m and quiet[j]:
+                    j += 1
+                if i > 0 and j < m and (j - i) * 0.010 >= 0.25:
+                    runs.append((i * 0.010, j * 0.010))
+                i = j
+            else:
+                i += 1
+        share = len(spoken[0]) / max(len(flat), 1)
+        later = [r for r in runs if r[0] > total * share * 0.6]
+        if len(later) < n:
+            raise GeminiTTSError(f"the take could not be cut: {len(later)} silences for {n} cuts")
+        picked = sorted(sorted(later, key=lambda r: r[0] - r[1])[:n])
+        bounds = [0.0] + [(a + b) / 2 for a, b in picked] + [total]
+        for k, r in enumerate(readings):
+            seg = d.fade(d.trim_edges(x[int(bounds[k] * RATE):int(bounds[k + 1] * RATE)], RATE), RATE)
+            parts.append((seg, d.spread_words(r.text, 0.0, len(seg) / RATE), []))
+        return parts
+
+    # -- the fallback ---------------------------------------------------------------------------------------------
+    def _local(self):
         name = os.environ.get("HOOKYARD_GEMINI_TTS_FALLBACK") or "kokoro_directed"
         if name == "none":
-            raise GeminiTTSError(reason)
+            return None
         from hookyard_engine.config import load_settings
         from hookyard_engine.registry import get_plugin
-        local = get_plugin("voice", name, settings=load_settings({}))
+        return name, get_plugin("voice", name, settings=load_settings({}))
+
+    def _fallback(self, reading: direction.Reading, window, reason: str) -> Media:
+        got = self._local()
+        if got is None:
+            raise GeminiTTSError(reason)
+        name, local = got
         media = local.read(reading, getattr(local, "NATURAL_VOICE", None) or None, style="natural", window=window)
-        media.meta["fallback"] = {"plugin": name, "reason": reason[:200], "request_log": list(self.requests)}
+        media.meta["fallback"] = {"plugin": name, "voice": media.meta.get("voice_id"), "style": "natural", "reason": reason[:200],
+                                  "request_log": list(self.requests), "requested": "gemini_tts"}
         media.meta["requests_used"] = len(self.requests)
         return media
+
+    def _fallback_bundle(self, reading, hreads, window, reason: str) -> tuple[Media, dict[str, Media]]:
+        base = self._fallback(reading, window, reason)
+        name, local = self._local()
+        voice = getattr(local, "NATURAL_VOICE", None) or None
+        out = {}
+        for key, r in hreads:
+            m = local.read(r, voice, style="natural", window=None)
+            m.meta["fallback"] = dict(base.meta["fallback"])
+            m.meta["requests_used"] = 0
+            out[key] = m
+        return base, out

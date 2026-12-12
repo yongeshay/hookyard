@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make ONE real video for a brand on GitHub Actions CPU runners, with no Modal: make-video.yml runs these steps.
 
-  python ci/make_video.py prepare --slug S --state state --nonce N [--mode script|full] [--shards auto] [--s-per-s X]
+  python ci/make_video.py prepare --slug S --state state --nonce N [--mode script|voice|full] [--shards auto] [--s-per-s X]
   python ci/make_video.py film    --state state --shard I --out clips          (one matrix job per shard)
   python ci/make_video.py finish  --state state --clips clips --status make-video.json
 
@@ -10,7 +10,7 @@ prepare  loads brands/<slug>.json into the database in DATABASE_URL as a real (n
          script -> casting -> Kokoro voice (word timings) and the alternative hook reads. It stops before filming and
          writes the film plan (every body chunk and hook clip, with the storage key its clip must land under) and the
          shard split. It estimates the runner minutes from the measured speed and refuses (exit 3) when one video
-         would cost more than --max-runner-minutes. --mode script stops after the scripts (cheap; read them first).
+         would cost more than --max-runner-minutes. --mode script stops after the scripts (cheap; read them first); --mode voice stops after the voice (one Gemini speech request, no filming).
 film     renders the clips of one shard with the plan's free avatar plug-in: local_motion (head motion, blinks,
          expression; body chunks are pieces of one motion timeline of the whole voice) or local_musetalk (mouth only).
 finish   stores the clips under their keys, then the pipeline continues on its own: creators.render finds every clip
@@ -79,8 +79,11 @@ def env_setup(state: Path, slug: str | None = None) -> None:
     os.environ.setdefault("HOOKYARD_SAMPLES_DIR", str(state / "samples"))
     if slug:
         os.environ.setdefault("HOOKYARD_SAMPLES_FOLDER", f"real/{slug}")
-    os.environ.setdefault("HOOKYARD_AVATAR", "local_musetalk")
-    os.environ.setdefault("HOOKYARD_VOICE", "kokoro")
+    os.environ.setdefault("HOOKYARD_AVATAR", "auto")                 # local_motion (full renderer), else local_musetalk; no Modal here
+    os.environ.setdefault("HOOKYARD_AVATAR_AUTO", "local")
+    os.environ.setdefault("HOOKYARD_MOTION_RENDERER", "full")
+    os.environ.setdefault("HOOKYARD_MOTION_DOWNLOAD", "1")
+    os.environ.setdefault("HOOKYARD_VOICE", "gemini_tts")             # Sulafat; falls back to kokoro_directed (af_heart) and says so
     os.environ.setdefault("HOOKYARD_RENDER", "ffmpeg")
     os.environ.setdefault("HOOKYARD_TRENDS", "seed")
     os.environ.setdefault("HOOKYARD_BRAIN", "gemini")
@@ -121,6 +124,13 @@ def drain(conn, plugins, pid: int, types: list[str], runs: list[dict], max_jobs:
                      "attempts": job["attempts"],
                      "error_class": (job["last_error"] or "").split(":")[0] or None if job["status"] != "done" else None,
                      "error": scrub(job["last_error"]) if job["status"] != "done" and job["last_error"] else None})
+
+
+def voice_report(conn, pid: int, script_id: int) -> dict:
+    """What the voice stage did, from its job result: engine, model, requests, timing source, fallback."""
+    row = conn.execute("select result from jobs where profile_id=%s and type='voice.synthesize' and (payload->>'script_id')::bigint=%s "
+                       "order by id desc limit 1", (pid, script_id)).fetchone()
+    return dict(((row or {}).get("result") or {}).get("voice") or {})
 
 
 def stage_summary(runs: list[dict]) -> dict:
@@ -314,6 +324,12 @@ def cmd_prepare(a) -> int:
         queue.enqueue(conn, "creators.cast", {"script_id": best["id"], "batch_key": batch, "variants": VARIANTS},
                       profile_id=pid, is_demo=False, idempotency_key=f"creators.cast:{pid}:{best['id']}")
         drain(conn, plugins, pid, PREP_TYPES[3:], runs)
+        st["voice"] = voice_report(conn, pid, best["id"])
+        if settings.plugin_name("voice") == "gemini_tts" and not st["voice"].get("fallback") and st["voice"].get("timing_source") != "whisper.cpp":
+            raise RuntimeError(f"Gemini word timings are not from whisper.cpp ({st['voice'].get('timing_source')}): captions need real timings")
+        if a.mode == "voice":                       # stop after the voice: one speech request, no filming
+            st["ok"] = True
+            return 0
         if a.reuse:
             st["reedit"] = reopen_for_reedit(conn, pid, best["id"], batch)
         job = film_job(conn, plugins, pid, best["id"], runs, st)
@@ -340,7 +356,7 @@ def cmd_prepare(a) -> int:
         shards = shard_plan(todo, s_per_s, float(a.max_shard_min), int(a.max_shards)) if todo else []
         est = estimate(todo, shards, s_per_s, float(a.load_s))
         st["estimate"] = est
-        st["voice"] = {"duration_s": p["voice_s"], "voice_id": p.get("voice_id"), "presenter": p["presenter"],
+        st["voice"] = {**st.get("voice", {}), "duration_s": p["voice_s"], "voice_id": p.get("voice_id"), "presenter": p["presenter"],
                        "hook_reads": {k: {"text": v["text"], "duration_s": v["duration_s"]} for k, v in hook_audio.items()}}
         plan = {"profile_id": pid, "slug": a.slug, "presenter": p["presenter"], "engine": avatar.engine(), "avatar": avatar.name,
                 "voice_wav": voice_wav.name, "script_id": best["id"],
@@ -779,7 +795,7 @@ def main(argv=None) -> int:
     p.add_argument("--slug", required=True)
     p.add_argument("--state", default="state")
     p.add_argument("--nonce", default="1")
-    p.add_argument("--mode", choices=["script", "full"], default="full")
+    p.add_argument("--mode", choices=["script", "voice", "full"], default="full")
     p.add_argument("--s-per-s", default=os.environ.get("HOOKYARD_LOCAL_S_PER_S") or "60")
     p.add_argument("--load-s", default=os.environ.get("HOOKYARD_LOCAL_LOAD_S") or "40")
     p.add_argument("--max-shard-min", default="30")

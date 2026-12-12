@@ -11,7 +11,7 @@ clearly with the speech. Shoulders and background stay still (the face crop is p
 - Seamless chunks: Creators (or make-video's film jobs) tell the plug-in the whole voice track and where each body chunk
   starts (`set_timeline`), so every chunk is a piece of ONE motion timeline and the joins do not jump. Hook clips
   (alternative first lines) get their own motion.
-- Settings: HOOKYARD_MOTION_RENDERER = realtime (default) | full; HOOKYARD_MOTION_HEAD (head-motion strength, 1.0);
+- Settings: HOOKYARD_MOTION_RENDERER = full (default: sharper, about 3x the compute) | realtime; HOOKYARD_MOTION_HEAD (head-motion strength, 1.0);
   HOOKYARD_MOTION_GESTURES = auto (speech-rhythm nods and tilts, default) | none; HOOKYARD_MOTION_WEIGHTS (default
   ~/hk-models/talkinghead); HOOKYARD_MOTION_DOWNLOAD=1 downloads missing weights from Hugging Face.
 - Cost: no money. Runner time per call in `usage()` (runner_minutes), booked by Creators on cost_ledger with amount 0.
@@ -40,7 +40,7 @@ def available() -> tuple[bool, str]:
     except Exception as exc:  # noqa: BLE001 - any import failure means "use the fallback"
         return False, f"talkinghead package not importable ({type(exc).__name__})"
     from gpu import motion_local as ml
-    renderer = (os.environ.get("HOOKYARD_MOTION_RENDERER") or "realtime").strip().lower()
+    renderer = (os.environ.get("HOOKYARD_MOTION_RENDERER") or "full").strip().lower()
     if renderer not in ml.RENDERERS:
         return False, f"unknown HOOKYARD_MOTION_RENDERER {renderer!r}"
     if ml.weights_present(ml.default_weights(), (renderer,)) or os.environ.get("HOOKYARD_MOTION_DOWNLOAD") == "1":
@@ -60,7 +60,7 @@ class Plugin(lm.Plugin):
 
     # ------------------------------------------------------------------ config
     def renderer(self) -> str:
-        return (os.environ.get("HOOKYARD_MOTION_RENDERER") or "realtime").strip().lower()
+        return (os.environ.get("HOOKYARD_MOTION_RENDERER") or "full").strip().lower()
 
     def decoder(self) -> str:                      # kept for callers that print the MuseTalk decoder
         return self.renderer()

@@ -70,6 +70,18 @@ jobs:
       - name: Build whisper.cpp (cold cache only)
         if: steps.plan.outputs.media == 'true' && steps.tools.outputs.cache-hit != 'true'
         run: ci/m4_install_tools.sh
+      - name: Gemini request ledger and cached speech (Gemini TTS voice; cap 8 requests a Pacific day by default)
+        if: steps.plan.outputs.media == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python ci/gemini_ledger.py restore "$HOME/gemini-ledger.json"
+      - name: Restore generated speech
+        if: steps.plan.outputs.media == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/gemini-tts-cache
+          key: gemini-tts-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: gemini-tts-
       - name: Run due jobs
         id: run
         if: steps.plan.outputs.due != '0'
@@ -83,7 +95,10 @@ jobs:
           HOOKYARD_LLM_MAX_CALLS: "30"
           HOOKYARD_BRAIN: gemini
           HOOKYARD_TRENDS: auto
-          HOOKYARD_VOICE: kokoro
+          HOOKYARD_VOICE: ${{ vars.HOOKYARD_VOICE || 'gemini_tts' }}
+          HOOKYARD_GEMINI_TTS_DAILY: ${{ vars.HOOKYARD_GEMINI_TTS_DAILY || '8' }}
+          HOOKYARD_GEMINI_LEDGER: /home/runner/gemini-ledger.json
+          HOOKYARD_TTS_CACHE_DIR: /home/runner/gemini-tts-cache
           HOOKYARD_RENDER: ffmpeg
           HOOKYARD_STORAGE: modal_volume
           HOOKYARD_AVATAR: modal_presenter
@@ -96,6 +111,17 @@ jobs:
         run: |
           export HOOKYARD_WHISPER_CLI="$HK_TOOLS/whisper.cpp/build/bin/whisper-cli" HOOKYARD_WHISPER_MODEL="$HK_TOOLS/whisper.cpp/models/ggml-base.bin"
           python ci/engine_run.py run --minutes 25 --max-jobs 200 --status engine-run.json
+      - name: Keep generated speech
+        if: always() && steps.plan.outputs.media == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/gemini-tts-cache
+          key: gemini-tts-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Store the Gemini request ledger
+        if: always() && steps.plan.outputs.media == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python ci/gemini_ledger.py push "$HOME/gemini-ledger.json" || true
       - name: Publish status
         if: always()
         run: |

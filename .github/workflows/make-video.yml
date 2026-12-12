@@ -1,18 +1,24 @@
 name: make-video
 
 # ONE real video for a brand, end to end through the real pipeline, on GitHub Actions CPU runners. No Modal anywhere.
-# Trigger: push a change to ci/triggers/make-video on branch real-video-cpu (or presenter-motion). The file holds the brand slug on its first
-# line, and optional key=value lines: nonce=<batch salt> (same nonce = same batch, resumable), mode=script|full
-# (script stops after the scripts, a few minutes; full films and finishes; remake re-films an approved script WITHOUT the
-# database: remake=<ci/remakes/name>), shards=<max film jobs>, model=<Gemini model>,
-# presenter=motion|musetalk (free route: local_motion, head motion + blinks, default; or local_musetalk, mouth only).
+# Trigger: push a change to ci/triggers/make-video on branch main, dev or quality-v2 (or real-video-cpu / presenter-motion). The file
+# holds the brand slug on its first line, and optional key=value lines: nonce=<batch salt> (same nonce = same batch, resumable),
+# mode=script|voice|full (script stops after the scripts, a few minutes; voice stops after the voice: ONE Gemini speech request,
+# no filming; full films and finishes; remake re-films an approved script WITHOUT the database: remake=<ci/remakes/name>),
+# shards=<max film jobs>, model=<Gemini text model>,
+# presenter=auto|motion|musetalk (auto = motion: local_motion, head motion + blinks, the default; musetalk = local_musetalk, mouth only),
+# renderer=full|realtime (local_motion's renderer: full is sharper and about 3x the compute; default full),
+# voice=gemini_tts|kokoro_directed|kokoro (default gemini_tts: voice Sulafat, ONE speech request per video, falls back to
+# kokoro_directed af_heart and says so in the status), gemini_daily=<N> (cap on Gemini speech requests per Pacific day, default 8),
+# gemini_seed=YYYY-MM-DD:N (requests already used that day outside this ledger), max_minutes=<N> (refuse above this estimate).
+# The Gemini request ledger lives on ci-status (status/gemini-ledger.json); generated speech is cached between runs (actions cache).
 # The Run button (workflow_dispatch, slug input) works once this file is on main.
 # Results: status/make-video.json (and status/make-video-script.json in script mode) on ci-status; the mp4s and a contact
 # sheet under real/<slug>/ on samples. Rows go to the live database (DATABASE_URL secret) under a NON-demo profile.
 # A spec-test profile is never scheduled, published or advertised (hard refusal in the adapter guard).
 on:
   push:
-    branches: [real-video-cpu, presenter-motion]
+    branches: [main, dev, quality-v2, real-video-cpu, presenter-motion]
     paths: ["ci/triggers/make-video"]
   workflow_dispatch:
     inputs:
@@ -56,6 +62,7 @@ jobs:
       slug: ${{ steps.p.outputs.slug }}
       mode: ${{ steps.p.outputs.mode }}
       avatar: ${{ steps.p.outputs.avatar }}
+      renderer: ${{ steps.p.outputs.renderer }}
     steps:
       - name: Start clock
         run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
@@ -74,13 +81,19 @@ jobs:
               lines = [l.strip() for l in open("ci/triggers/make-video") if l.strip() and not l.startswith("#")]
               slug, kv = lines[0], dict(l.split("=", 1) for l in lines[1:] if "=" in l)
           assert re.match(r"^[a-z0-9][a-z0-9-]{1,62}$", slug), "bad slug"
-          mode = kv.get("mode", "full"); assert mode in ("script", "full", "remake")
+          mode = kv.get("mode", "full"); assert mode in ("script", "voice", "full", "remake")
           remake = kv.get("remake", "")
           assert re.match(r"^[a-z0-9-]{0,62}$", remake), "bad remake name"
           assert mode != "remake" or os.path.exists(f"ci/remakes/{remake}.json"), "no remake file in ci/remakes"
-          presenter = kv.get("presenter", "motion"); assert presenter in ("motion", "musetalk")
-          avatar = {"motion": "local_motion", "musetalk": "local_musetalk"}[presenter]
-          s_per_s = {"local_motion": "70", "local_musetalk": "85"}[avatar]   # measured on 4-vCPU public runners: 44-54 and 36
+          presenter = kv.get("presenter", "auto"); assert presenter in ("auto", "motion", "musetalk")
+          avatar = {"auto": "local_motion", "motion": "local_motion", "musetalk": "local_musetalk"}[presenter]
+          renderer = kv.get("renderer", "full"); assert renderer in ("full", "realtime")
+          voice = kv.get("voice", "gemini_tts"); assert re.match(r"^[a-z0-9_]{2,30}$", voice)
+          gdaily = kv.get("gemini_daily", "8"); assert re.match(r"^[0-9]{1,2}$", gdaily)
+          gseed = kv.get("gemini_seed", ""); assert re.match(r"^([0-9]{4}-[0-9]{2}-[0-9]{2}:[0-9]{1,2})?$", gseed)
+          maxmin = kv.get("max_minutes", "150"); assert re.match(r"^[0-9]{1,3}$", maxmin)
+          # compute seconds per second of footage on 4-vCPU public runners (presenter-ab): realtime 44-54, full 99, musetalk 36
+          s_per_s = {"local_motion": {"full": "100", "realtime": "70"}[renderer], "local_musetalk": "85"}[avatar]
           s_per_s = kv.get("s_per_s", s_per_s); assert re.match(r"^[0-9]{1,4}$", s_per_s)
           nonce = re.sub(r"[^A-Za-z0-9_.-]", "", kv.get("nonce", "1"))[:40] or "1"
           shards = str(max(1, min(8, int(kv.get("shards", "6")))))
@@ -90,9 +103,10 @@ jobs:
           assert re.match(r"^[a-z0-9.-]{0,40}$", model), "bad model name"
           with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
               fh.write(f"slug={slug}\nmode={mode}\nnonce={nonce}\nshards={shards}\nmodel={model}\nreuse={reuse}\n"
-                       f"remake={remake}\navatar={avatar}\n")
+                       f"remake={remake}\navatar={avatar}\nrenderer={renderer}\n")
           with open(os.environ["GITHUB_ENV"], "a") as fh:
-              fh.write(f"HOOKYARD_AVATAR={avatar}\nHOOKYARD_LOCAL_S_PER_S={s_per_s}\n")
+              fh.write(f"HOOKYARD_AVATAR={avatar}\nHOOKYARD_LOCAL_S_PER_S={s_per_s}\nHOOKYARD_MOTION_RENDERER={renderer}\n"
+                       f"HOOKYARD_VOICE={voice}\nHOOKYARD_GEMINI_TTS_DAILY={gdaily}\nGEMINI_SEED={gseed}\nMAX_MINUTES={maxmin}\n")
           PY
       - name: System packages
         run: |
@@ -103,15 +117,40 @@ jobs:
           pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
           pip install --quiet kokoro==0.9.4 soundfile "numpy<2" "opencv-python-headless<4.11" pillow "psycopg[binary]>=3.1" \
             "en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+      - name: Gemini request ledger (the day's speech requests, kept on ci-status) and cached speech
+        if: steps.p.outputs.mode != 'remake'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python ci/gemini_ledger.py restore "$HOME/gemini-ledger.json" ${GEMINI_SEED:+--seed "$GEMINI_SEED"}
+      - name: Restore generated speech (a repeat of the same text costs no request)
+        if: steps.p.outputs.mode != 'remake'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/gemini-tts-cache
+          key: gemini-tts-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: gemini-tts-
+      - name: Restore whisper.cpp build and model (real word timings for the Gemini voice)
+        id: tools
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.HK_TOOLS }}
+          key: hk-tools-whisper-${{ hashFiles('ci/m4_install_tools.sh') }}
+      - name: Build whisper.cpp (cold cache only)
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: ci/m4_install_tools.sh
       - name: Prepare (brand kit, trends, hooks, scripts, casting, voice, film plan)
         id: prep
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HOOKYARD_GEMINI_LEDGER: /home/runner/gemini-ledger.json
+          HOOKYARD_TTS_CACHE_DIR: /home/runner/gemini-tts-cache
           HOOKYARD_GEMINI_MODEL: ${{ steps.p.outputs.model || vars.HOOKYARD_GEMINI_MODEL }}
           HOOKYARD_LLM_MAX_CALLS: "25"
         run: |
           set +e
+          export HOOKYARD_WHISPER_CLI="$HK_TOOLS/whisper.cpp/build/bin/whisper-cli" HOOKYARD_WHISPER_MODEL="$HK_TOOLS/whisper.cpp/models/ggml-base.bin"
           if [ "${{ steps.p.outputs.mode }}" = "remake" ]; then
             unset DATABASE_URL GEMINI_API_KEY        # remake never touches the database or the LLM
             python ci/make_video.py remake-prepare --remake "${{ steps.p.outputs.remake }}" --avatar "$HOOKYARD_AVATAR" --state state \
@@ -124,7 +163,7 @@ jobs:
           fi
           python ci/make_video.py prepare --slug "${{ steps.p.outputs.slug }}" --state state --nonce "${{ steps.p.outputs.nonce }}" \
             --mode "${{ steps.p.outputs.mode }}" --max-shards "${{ steps.p.outputs.shards }}" --matrix-out matrix.json \
-            --reuse "${{ steps.p.outputs.reuse }}"
+            --reuse "${{ steps.p.outputs.reuse }}" --max-runner-minutes "$MAX_MINUTES"
           code=$?
           echo "matrix=$(cat matrix.json 2>/dev/null || echo '{"shard": []}')" >> "$GITHUB_OUTPUT"
           films=$(python3 -c "import json;print('yes' if json.load(open('matrix.json')).get('shard') else 'no')" 2>/dev/null || echo no)
@@ -132,17 +171,27 @@ jobs:
           echo "films=$films" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
+      - name: Keep the generated speech
+        if: always() && steps.p.outputs.mode != 'remake'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/gemini-tts-cache
+          key: gemini-tts-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Store the Gemini request ledger
+        if: always() && steps.p.outputs.mode != 'remake'
+        run: python ci/gemini_ledger.py push "$HOME/gemini-ledger.json" || true
       - name: Timing
         if: always()
         run: |
           mkdir -p state/timings
           echo "{\"job\": \"prepare\", \"start\": $T0, \"end\": $(date +%s)}" > state/timings/prepare.json
-      - name: Script-mode status
-        if: always() && steps.p.outputs.mode == 'script'
+      - name: Script-mode and voice-mode status
+        if: always() && (steps.p.outputs.mode == 'script' || steps.p.outputs.mode == 'voice')
         run: |
-          test -f state/plan/prepare.json && ci/push_status.sh status/make-video-script.json state/plan/prepare.json || true
+          f=status/make-video-script.json; [ "${{ steps.p.outputs.mode }}" = "voice" ] && f=status/make-video-voice.json
+          test -f state/plan/prepare.json && ci/push_status.sh "$f" state/plan/prepare.json || true
       - name: Status when stopped here
-        if: failure() && steps.p.outputs.mode != 'script'
+        if: failure() && steps.p.outputs.mode != 'script' && steps.p.outputs.mode != 'voice'
         run: |
           f=status/make-video.json; [ "${{ steps.p.outputs.mode }}" = "remake" ] && f=status/make-video-remake.json
           test -f state/plan/prepare.json && ci/push_status.sh "$f" state/plan/prepare.json || true
@@ -156,11 +205,12 @@ jobs:
 
   film:
     needs: prepare
-    if: needs.prepare.outputs.mode != 'script' && needs.prepare.outputs.films == 'yes'
+    if: needs.prepare.outputs.mode != 'script' && needs.prepare.outputs.mode != 'voice' && needs.prepare.outputs.films == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
       HOOKYARD_AVATAR: ${{ needs.prepare.outputs.avatar }}
+      HOOKYARD_MOTION_RENDERER: ${{ needs.prepare.outputs.renderer }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -181,9 +231,9 @@ jobs:
       - name: Python packages (talkinghead on CPU)
         if: env.HOOKYARD_AVATAR == 'local_motion'
         run: ci/install_presenter_motion.sh
-      - name: talkinghead weights (Hugging Face, pinned revision, about 170 MB; downloaded in the job, no cache)
+      - name: talkinghead weights (Hugging Face, pinned revision, about 250 MB for full / 170 MB for realtime; downloaded in the job, no cache)
         if: env.HOOKYARD_AVATAR == 'local_motion'
-        run: python -c "import sys,json; sys.path.insert(0,'.'); from gpu.motion_local import *; print(json.dumps(ensure_weights(default_weights())))"
+        run: python -c "import sys,os,json; sys.path.insert(0,'.'); from gpu.motion_local import *; print(json.dumps(ensure_weights(default_weights(), (os.environ['HOOKYARD_MOTION_RENDERER'],))))"
       - name: Restore MuseTalk weights
         if: env.HOOKYARD_AVATAR != 'local_motion'
         uses: actions/cache@v4
@@ -220,11 +270,12 @@ jobs:
 
   finish:
     needs: [prepare, film]
-    if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.mode != 'script' && (needs.film.result == 'success' || (needs.film.result == 'skipped' && needs.prepare.outputs.films != 'yes'))
+    if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.mode != 'script' && needs.prepare.outputs.mode != 'voice' && (needs.film.result == 'success' || (needs.film.result == 'skipped' && needs.prepare.outputs.films != 'yes'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       HOOKYARD_AVATAR: ${{ needs.prepare.outputs.avatar }}
+      HOOKYARD_MOTION_RENDERER: ${{ needs.prepare.outputs.renderer }}
     steps:
       - name: Start clock
         run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"

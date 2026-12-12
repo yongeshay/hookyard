@@ -9,8 +9,8 @@ blink schedule, speech-rhythm nods / tilts ("gestures") and stitching -> warp of
 to a 512 px face crop -> pasted back into the portrait (feathered mask), so shoulders and background stay put.
 The face crop and eye state come from MediaPipe's face landmarker (Apache-2.0); no InsightFace anywhere.
 
-Renderer: "realtime" (default here: slim warp + 2x channel-pruned decoder, about 3x cheaper per frame on a CPU) or
-"full" (Ditto's original SPADE decoder; sharper, about 3x the cost). HOOKYARD_MOTION_RENDERER.
+Renderer: "full" (default: Ditto's original SPADE decoder; sharper, about 3x the cost of realtime) or
+"realtime" (slim warp + 2x channel-pruned decoder, about 3x cheaper per frame on a CPU). HOOKYARD_MOTION_RENDERER.
 
 Seamless chunks: the motion of a body chunk is computed from the WHOLE voice track (`plan()`), deterministically from
 the seed, and the chunk renders only its own frames of that one timeline (`render(..., timeline=, start_s=)`). Every
@@ -18,8 +18,8 @@ film job recomputes the same timeline (the motion step is cheap next to renderin
 joins without a jump in head pose, expression or blink state at the cuts. A clip without a timeline (an alternative
 hook read) gets its own motion.
 
-Weights: Hugging Face `ampixa/talkinghead` at a pinned revision (about 170 MB for the realtime renderer, 250 MB with
-the full one), downloaded into HOOKYARD_MOTION_WEIGHTS (default ~/hk-models/talkinghead) by `ensure_weights()`.
+Weights: Hugging Face `ampixa/talkinghead` at a pinned revision (about 250 MB for the full renderer, 170 MB for
+the realtime one), downloaded into HOOKYARD_MOTION_WEIGHTS (default ~/hk-models/talkinghead) by `ensure_weights()`.
 """
 from __future__ import annotations
 
@@ -51,11 +51,11 @@ def weight_files(renderers=RENDERERS) -> list[str]:
     return COMMON + [f for r in renderers for f in RENDERER_FILES[r]]
 
 
-def weights_present(weights: str, renderers=("realtime",)) -> bool:
+def weights_present(weights: str, renderers=("full",)) -> bool:
     return all(os.path.exists(os.path.join(weights, f)) for f in weight_files(renderers))
 
 
-def ensure_weights(weights: str, renderers=("realtime",)) -> dict:
+def ensure_weights(weights: str, renderers=("full",)) -> dict:
     """Download what is missing from Hugging Face at the pinned revision (no token). Plain HTTPS downloads (the Xet
     transfer protocol is switched off: it needs another host that a locked-down network may not allow)."""
     t = time.time()
@@ -108,7 +108,7 @@ class MotionCPU:
     def __init__(self, weights: str | None = None, renderer: str | None = None, threads: int | None = None,
                  head_motion: float | None = None, gestures: str | None = None, emotion=None):
         self.weights = weights or default_weights()
-        self.renderer = (renderer or os.environ.get("HOOKYARD_MOTION_RENDERER") or "realtime").strip().lower()
+        self.renderer = (renderer or os.environ.get("HOOKYARD_MOTION_RENDERER") or "full").strip().lower()
         if self.renderer not in RENDERERS:
             raise ValueError(f"renderer must be one of {RENDERERS}, not {self.renderer!r}")
         self.threads = int(threads or os.environ.get("HOOKYARD_MOTION_THREADS") or os.cpu_count() or 2)
