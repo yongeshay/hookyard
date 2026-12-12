@@ -1,6 +1,5 @@
 sample-spec-test
-nonce=m1
-mode=remake
-remake=sample-spec-test-1
-presenter=motion
-shards=3
+nonce=q2
+mode=voice
+gemini_daily=6
+gemini_seed=2026-12-12:2
