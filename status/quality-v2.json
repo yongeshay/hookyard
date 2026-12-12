@@ -1,0 +1,747 @@
+{
+ "base_video": {
+  "attempts": [
+   []
+  ],
+  "cards": [
+   {
+    "end": 14.833,
+    "item": 2,
+    "label": "Everyday habits",
+    "mode": "card",
+    "start": 11.633
+   }
+  ],
+  "duration_s": 23.933,
+  "edit_timings": {
+   "assemble": {
+    "cpu_s": 1.29,
+    "wall_s": 1.18
+   },
+   "broll_music_plan": {
+    "cpu_s": 0.0,
+    "wall_s": 0.0
+   },
+   "cut_and_audio": {
+    "cpu_s": 1.13,
+    "wall_s": 1.08
+   },
+   "gates": {
+    "cpu_s": 14.05,
+    "wall_s": 7.08
+   },
+   "render_body_segment": {
+    "cpu_s": 23.59,
+    "wall_s": 6.81
+   },
+   "render_hook_segment": {
+    "cpu_s": 4.01,
+    "wall_s": 1.57
+   },
+   "whisper": {
+    "cpu_s": 7.24,
+    "wall_s": 3.65
+   }
+  },
+  "failed_gates": [],
+  "gates": {
+   "ai_label": true,
+   "audio_not_clipping": true,
+   "audio_present": true,
+   "captions_clear_of_product": true,
+   "captions_coverage": true,
+   "captions_in_safe_area": true,
+   "duration": true,
+   "file_ok": true,
+   "file_size": true,
+   "loudness": true,
+   "notices": true,
+   "resolution_fps": true
+  },
+  "gates_ok": true,
+  "id": 198,
+  "measured": {
+   "audio": {
+    "clipped": 0,
+    "lufs": -16.4,
+    "mean_db": -16.82,
+    "peak_db": -1.67,
+    "samples": 1148928
+   },
+   "captions": {
+    "bbox": [
+     176,
+     1110,
+     906,
+     1260
+    ],
+    "clear_of_product": true,
+    "coverage": 0.9710144927536232,
+    "in_safe": true,
+    "product_overlaps": [],
+    "words_heard": 69,
+    "words_matched": 67
+   },
+   "label_box": [
+    86,
+    250,
+    520,
+    284
+   ],
+   "notices": {
+    "boxes": {
+     "disclaimer": [
+      280,
+      1492,
+      798,
+      1518
+     ],
+     "spec_label": [
+      88,
+      334,
+      678,
+      354
+     ]
+    },
+    "ok": true,
+    "problems": [],
+    "required": [
+     "spec_label",
+     "disclaimer"
+    ]
+   }
+  },
+  "media_key": "samples:quality-v2/video-51.mp4",
+  "media_url": null,
+  "notices": [
+   {
+    "kind": "spec_label",
+    "text": "SPEC TEST \u00b7 not affiliated with the brand"
+   },
+   {
+    "kind": "disclaimer",
+    "text": "Results vary. Not a medical service."
+   }
+  ],
+  "spec_test": true,
+  "state": "made",
+  "wer": 0.0448
+ },
+ "batch_key": "58aae1ca5cf4",
+ "capacity": {
+  "assumption": "1000 of the 2,000 free private-repo minutes a month go to videos",
+  "base_videos_per_week": 3.1,
+  "compute_s_per_footage_s": 130.8,
+  "finished_per_base_video": 1,
+  "measured_at": "2026-12-12T13:49:30.875255+00:00",
+  "note": "CPU route: about 3.1 base videos (3 finished) a week on 1000 free runner-minutes a month; a public repo has no minute limit",
+  "route": "local_motion (GitHub Actions CPU, no Modal)",
+  "runner_minutes_per_base_video": 75,
+  "videos": 3
+ },
+ "chosen": {
+  "angle": "myth",
+  "hook": "What does a daily skincare routine actually require?",
+  "script_id": 51,
+  "text": "What does a daily skincare routine actually require? You tell the studio about your daily habits and goals. Then you upload photos from a few angles. Soon your guide arrives. The guidance focuses on everyday skincare habits. You read through the notes on your morning steps. Membership is yearly and you can cancel anytime. You check the settings page. See how the guide works at lumavale.example",
+  "words": 66
+ },
+ "clips_placed": 6,
+ "cost_ledger_row": "runner_minutes=69.0; GitHub Actions CPU runner-minutes, $0 on the free plan (2 film jobs, talkinghead-local-full, 30.1s footage) (booked by the filming run; this re-edit run adds no filming)",
+ "error_classes": [
+  "MediaError"
+ ],
+ "estimate": {
+  "film_jobs_min": [
+   28.9,
+   30.7
+  ],
+  "film_min_billed": 60,
+  "finish_min": 9.0,
+  "footage_s": 30.07,
+  "prepare_min": 6.0,
+  "s_per_footage_s": 100.0,
+  "total_runner_min": 75.0
+ },
+ "face": {
+  "cx": 0.5257,
+  "cy": 0.4093,
+  "h": 0.2466
+ },
+ "finish_wall_s": 170.8,
+ "finished_at": "2026-12-12T13:49:36.401713+00:00",
+ "gates_ok": true,
+ "github": {
+  "ref": "quality-v2",
+  "run_id": "48981340277",
+  "sha": "b49e96809028e51ab3711cc00c4da38b6300291e"
+ },
+ "hooks": {
+  "approved": [
+   {
+    "angle": "curiosity",
+    "id": 229,
+    "text": "What does a daily skincare routine actually need?"
+   },
+   {
+    "angle": "curiosity",
+    "id": 230,
+    "text": "How many steps belong in a proper evening routine?"
+   },
+   {
+    "angle": "curiosity",
+    "id": 231,
+    "text": "Where does your skincare guide arrive after fourteen days?"
+   },
+   {
+    "angle": "how-to",
+    "id": 232,
+    "text": "Check your morning routine before you leave the house."
+   },
+   {
+    "angle": "how-to",
+    "id": 233,
+    "text": "Send a message to the care team from your dashboard today."
+   },
+   {
+    "angle": "how-to",
+    "id": 234,
+    "text": "Upload your photos right after breakfast this morning."
+   },
+   {
+    "angle": "myth",
+    "id": 235,
+    "text": "What does a daily skincare routine actually require?"
+   },
+   {
+    "angle": "myth",
+    "id": 236,
+    "text": "How many steps belong in a morning routine?"
+   },
+   {
+    "angle": "myth",
+    "id": 237,
+    "text": "How much time do daily skincare habits take?"
+   },
+   {
+    "angle": "routine",
+    "id": 238,
+    "text": "Review your morning routine while the coffee brews."
+   },
+   {
+    "angle": "routine",
+    "id": 239,
+    "text": "Check your evening routine right before bed tonight."
+   },
+   {
+    "angle": "routine",
+    "id": 240,
+    "text": "Open your dashboard during your Sunday planning session."
+   }
+  ],
+  "rejected": []
+ },
+ "job_runs": [
+  {
+   "attempts": 1,
+   "error": null,
+   "error_class": null,
+   "job_id": 75,
+   "status": "done",
+   "type": "voice.synthesize",
+   "wall_s": 12.6
+  },
+  {
+   "attempts": 1,
+   "error": null,
+   "error_class": null,
+   "job_id": 87,
+   "status": "done",
+   "type": "creators.render",
+   "wall_s": 8.3
+  },
+  {
+   "attempts": 1,
+   "error": null,
+   "error_class": null,
+   "job_id": 88,
+   "status": "done",
+   "type": "edit.compose",
+   "wall_s": 21.8
+  },
+  {
+   "attempts": 1,
+   "error": "MediaError: 1 variants failed (B: MediaError variant failed checks: video); the 1 finished ones are kept and will not be redone",
+   "error_class": "MediaError",
+   "job_id": 89,
+   "status": "queued",
+   "type": "variants.make",
+   "wall_s": 14.0
+  },
+  {
+   "attempts": 2,
+   "error": "MediaError: 1 variants failed (B: MediaError variant failed checks: video); the 1 finished ones are kept and will not be redone",
+   "error_class": "MediaError",
+   "job_id": 89,
+   "status": "queued",
+   "type": "variants.make",
+   "wall_s": 13.7
+  },
+  {
+   "attempts": 3,
+   "error": "MediaError: 1 variants failed (B: MediaError variant failed checks: video); the 1 finished ones are kept and will not be redone",
+   "error_class": "MediaError",
+   "job_id": 89,
+   "status": "dead",
+   "type": "variants.make",
+   "wall_s": 13.9
+  }
+ ],
+ "llm": {
+  "calls": 0,
+  "model": "gemini-3.5-flash-lite",
+  "plugin": "gemini",
+  "retries": 0
+ },
+ "media": {
+  "base": "samples:quality-v2/video-51.mp4",
+  "media_url_set": false,
+  "variants": []
+ },
+ "modal": "not used",
+ "mode": "full",
+ "nonce": "q2",
+ "ok": true,
+ "presenter": {
+  "clips": 6,
+  "compute_s": 3936.5,
+  "compute_s_per_footage_s": 130.8,
+  "compute_s_per_footage_s_incl_load": 130.9,
+  "engine": "talkinghead-local-full",
+  "footage_filmed_s": 30.07,
+  "model_load_s": [
+   1.45,
+   1.19
+  ],
+  "nproc": [
+   4,
+   4
+  ],
+  "per_clip": [
+   {
+    "footage_s": 7.08,
+    "frames": 177,
+    "key": "c1",
+    "s_per_footage_s": 153.44,
+    "timings": {
+     "blend_encode_s": 4.19,
+     "infer_s": 1082.17,
+     "load_s": 1.45,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 1086.41,
+     "timeline_motion_s": 18.18
+    }
+   },
+   {
+    "footage_s": 4.2,
+    "frames": 105,
+    "key": "c0",
+    "s_per_footage_s": 152.67,
+    "timings": {
+     "blend_encode_s": 2.45,
+     "infer_s": 638.79,
+     "load_s": 1.45,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 641.29,
+     "timeline_motion_s": 18.18
+    }
+   },
+   {
+    "footage_s": 3.226,
+    "frames": 80,
+    "key": "h229",
+    "s_per_footage_s": 151.29,
+    "timings": {
+     "blend_encode_s": 1.82,
+     "infer_s": 485.95,
+     "load_s": 1.45,
+     "motion_s": 0.23,
+     "prep_s": 0.0,
+     "render_s": 488.04,
+     "timeline_motion_s": null
+    }
+   },
+   {
+    "footage_s": 6.88,
+    "frames": 172,
+    "key": "c3",
+    "s_per_footage_s": 108.7,
+    "timings": {
+     "blend_encode_s": 3.04,
+     "infer_s": 744.82,
+     "load_s": 1.19,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 747.9,
+     "timeline_motion_s": 13.88
+    }
+   },
+   {
+    "footage_s": 5.761,
+    "frames": 144,
+    "key": "c2",
+    "s_per_footage_s": 107.2,
+    "timings": {
+     "blend_encode_s": 2.56,
+     "infer_s": 614.92,
+     "load_s": 1.19,
+     "motion_s": 0.0,
+     "prep_s": 0.0,
+     "render_s": 617.53,
+     "timeline_motion_s": 13.88
+    }
+   },
+   {
+    "footage_s": 2.927,
+    "frames": 73,
+    "key": "h230",
+    "s_per_footage_s": 107.47,
+    "timings": {
+     "blend_encode_s": 1.29,
+     "infer_s": 313.03,
+     "load_s": 1.19,
+     "motion_s": 0.17,
+     "prep_s": 0.0,
+     "render_s": 314.54,
+     "timeline_motion_s": null
+    }
+   }
+  ],
+  "presenter": "h01",
+  "route": "local_motion (GitHub Actions CPU, no Modal)",
+  "shards": 2
+ },
+ "profile": {
+  "banned_categories": [
+   "shaming",
+   "outcome promise",
+   "price",
+   "social proof",
+   "comparison or superlative",
+   "medical or treatment",
+   "minors"
+  ],
+  "changed": false,
+  "created": false,
+  "is_demo": false,
+  "kit_id": 6,
+  "profile_id": 4,
+  "slug": "sample-spec-test",
+  "spec_test": true
+ },
+ "recheck": {
+  "hooks": [],
+  "scripts": []
+ },
+ "reedit": {
+  "jobs_removed": 2,
+  "render_jobs_reopened": 1,
+  "videos_removed": [
+   197
+  ]
+ },
+ "rows_written": {
+  "ad_tests": 0,
+  "agent_log": 45,
+  "approvals": 0,
+  "avatars": 1,
+  "brand_kits": 1,
+  "cost_ledger": 1,
+  "hooks": 12,
+  "jobs": 8,
+  "posts": 0,
+  "scripts": 3,
+  "settings": 1,
+  "trends": 40,
+  "variants": 0,
+  "videos": 1,
+  "voice_tracks": 1
+ },
+ "runner_minutes": {
+  "film_billed": 69,
+  "jobs": {
+   "film-0": {
+    "billed_min": 39,
+    "wall_min": 38.78
+   },
+   "film-1": {
+    "billed_min": 30,
+    "wall_min": 29.92
+   },
+   "finish": {
+    "billed_min": 4,
+    "wall_min": 3.53
+   },
+   "prepare": {
+    "billed_min": 2,
+    "wall_min": 1.55
+   }
+  },
+  "note": "finish job measured up to the report step; billing rounds each job up to the minute",
+  "total_billed": 75
+ },
+ "samples": {
+  "files": {
+   "contact_sheet.jpg": 269486,
+   "variant-198-A.mp4": 4761446,
+   "variant-198-A_run.jpg": 48471,
+   "variant-198-A_spread.jpg": 130762,
+   "video-51.mp4": 4834095,
+   "video-51_run.jpg": 47077,
+   "video-51_spread.jpg": 132528
+  },
+  "folder": "quality-v2"
+ },
+ "sandbox": true,
+ "scripts": [
+  {
+   "angle": "curiosity",
+   "beats": [
+    {
+     "beat": "hook",
+     "line": "What does a daily skincare routine actually need?",
+     "shot": "Presenter holding a small notebook in a well lit room."
+    },
+    {
+     "beat": "situation",
+     "line": "You answer a few questions about your routine and goals. Then you upload photos from a few angles. Finally you wait for your guide.",
+     "shot": "Presenter sits at a wooden table looking down at notes."
+    },
+    {
+     "beat": "point",
+     "line": "The guide covers more than 40 skin checkpoints. You can review each section at your own pace.",
+     "shot": "Presenter gestures toward an open notebook."
+    },
+    {
+     "beat": "point",
+     "line": "The guidance focuses on everyday skincare habits. You read the notes while sitting by the window.",
+     "shot": "Presenter turns a page in the notebook."
+    },
+    {
+     "beat": "cta",
+     "line": "See how the guide works at lumavale.example",
+     "shot": "Presenter smiles and looks directly at the camera."
+    }
+   ],
+   "id": 49,
+   "reject_reasons": [],
+   "rewritten": false,
+   "status": "approved",
+   "text": "What does a daily skincare routine actually need? You answer a few questions about your routine and goals. Then you upload photos from a few angles. Finally you wait for your guide. The guide covers more than 40 skin checkpoints. You can review each section at your own pace. The guidance focuses on everyday skincare habits. You read the notes while sitting by the window. See how the guide works at lumavale.example",
+   "words": 72
+  },
+  {
+   "angle": "how-to",
+   "beats": [
+    {
+     "beat": "hook",
+     "line": "Check your morning routine before you leave the house.",
+     "shot": "Presenter standing near a clean bathroom counter."
+    },
+    {
+     "beat": "situation",
+     "line": "You share your current routine with the studio team. Next you upload photos from a few angles. Then you receive your guide.",
+     "shot": "Presenter picks up a small glass jar and sets it down."
+    },
+    {
+     "beat": "point",
+     "line": "You upload photos and receive your guide within 14 days. You check your email for the new message.",
+     "shot": "Presenter taps a finger gently on the counter surface."
+    },
+    {
+     "beat": "point",
+     "line": "The guide includes a simple morning and evening routine. You read through the clear steps on the page.",
+     "shot": "Presenter opens a folded paper guide."
+    },
+    {
+     "beat": "cta",
+     "line": "See how the guide works at lumavale.example",
+     "shot": "Presenter looks forward with a calm expression."
+    }
+   ],
+   "id": 50,
+   "reject_reasons": [],
+   "rewritten": false,
+   "status": "approved",
+   "text": "Check your morning routine before you leave the house. You share your current routine with the studio team. Next you upload photos from a few angles. Then you receive your guide. You upload photos and receive your guide within 14 days. You check your email for the new message. The guide includes a simple morning and evening routine. You read through the clear steps on the page. See how the guide works at lumavale.example",
+   "words": 74
+  },
+  {
+   "angle": "myth",
+   "beats": [
+    {
+     "beat": "hook",
+     "line": "What does a daily skincare routine actually require?",
+     "shot": "Presenter seated by a window holding a notebook."
+    },
+    {
+     "beat": "situation",
+     "line": "You tell the studio about your daily habits and goals. Then you upload photos from a few angles. Soon your guide arrives.",
+     "shot": "Presenter looks down at a paper guide."
+    },
+    {
+     "beat": "point",
+     "line": "The guidance focuses on everyday skincare habits. You read through the notes on your morning steps.",
+     "shot": "Presenter turns a page in the open guide."
+    },
+    {
+     "beat": "point",
+     "line": "Membership is yearly and you can cancel anytime. You check the settings page.",
+     "shot": "Presenter taps a finger gently on the desk."
+    },
+    {
+     "beat": "cta",
+     "line": "See how the guide works at lumavale.example",
+     "shot": "Presenter gestures toward the camera."
+    }
+   ],
+   "id": 51,
+   "reject_reasons": [],
+   "rewritten": true,
+   "status": "approved",
+   "text": "What does a daily skincare routine actually require? You tell the studio about your daily habits and goals. Then you upload photos from a few angles. Soon your guide arrives. The guidance focuses on everyday skincare habits. You read through the notes on your morning steps. Membership is yearly and you can cancel anytime. You check the settings page. See how the guide works at lumavale.example",
+   "words": 66
+  }
+ ],
+ "scripts_ranked": [
+  51,
+  49,
+  50
+ ],
+ "slug": "sample-spec-test",
+ "spec_test_flags": {
+  "ad_tests": 0,
+  "posts": 0,
+  "profile_setting": {
+   "value": true
+  },
+  "publishing_jobs": 0,
+  "video_meta": true
+ },
+ "stages": {
+  "creators.render": {
+   "failed": 0,
+   "runs": 1,
+   "wall_s": 8.3
+  },
+  "edit.compose": {
+   "failed": 0,
+   "runs": 1,
+   "wall_s": 21.8
+  },
+  "variants.make": {
+   "failed": 3,
+   "runs": 3,
+   "wall_s": 41.6
+  },
+  "voice.synthesize": {
+   "failed": 0,
+   "runs": 1,
+   "wall_s": 12.6
+  }
+ },
+ "started_at": "2026-12-12T13:45:32.161058+00:00",
+ "step": "finish",
+ "sync_score": {
+  "best_lag_frames": 0,
+  "face_found_fraction": 1.0,
+  "frames": 598,
+  "method": "mouth-opening vs audio-loudness correlation (MediaPipe Face Mesh); weak proxy, see ci/m3_sync_score.py",
+  "method_name": "proxy: mouth-opening vs loudness correlation (MediaPipe), not SyncNet",
+  "mouth_motion_std": 0.0183,
+  "null_r": 0.041,
+  "pass": false,
+  "sync_r": 0.122
+ },
+ "variants": [],
+ "voice": {
+  "cache_hit": true,
+  "daily_limit": 6,
+  "daily_used": 3,
+  "duration_s": 23.921,
+  "engine": "gemini-tts",
+  "fallback": null,
+  "hook_reads": {
+   "229": {
+    "duration_s": 3.226,
+    "text": "What does a daily skincare routine actually need?"
+   },
+   "230": {
+    "duration_s": 2.927,
+    "text": "How many steps belong in a proper evening routine?"
+   }
+  },
+  "model": "gemini-3.8-flash-tts",
+  "presenter": "h01",
+  "request_log": [],
+  "requests": 0,
+  "split": "whisper.cpp guide + nearest silence",
+  "split_info": {
+   "cuts_s": [
+    24.18,
+    27.73
+   ],
+   "guide_s": [
+    24.48,
+    28.01
+   ],
+   "silences": [
+    [
+     2.22,
+     2.43
+    ],
+    [
+     3.7,
+     4.2
+    ],
+    [
+     9.13,
+     9.5
+    ],
+    [
+     11.0,
+     11.32
+    ],
+    [
+     14.26,
+     14.68
+    ],
+    [
+     19.5,
+     19.75
+    ],
+    [
+     20.72,
+     21.32
+    ],
+    [
+     23.88,
+     24.48
+    ],
+    [
+     27.55,
+     27.91
+    ]
+   ],
+   "total_s": 30.77
+  },
+  "tempo": 1.0,
+  "timing_source": "whisper.cpp",
+  "voice_id": "Sulafat"
+ },
+ "voice_reread": true,
+ "wall_s": 16.6,
+ "workflow": "make-video"
+}
