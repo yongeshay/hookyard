@@ -1,5 +1,129 @@
 {
- "key_present": false,
- "models": [],
- "voices": null
+ "key_present": true,
+ "models": [
+  {
+   "name": "models/gemini-2.5-flash-preview-tts",
+   "displayName": "Gemini 2.5 Flash Preview TTS",
+   "version": "gemini-2.5-flash-exp-tts-2025-05-19",
+   "description": "Gemini 2.5 Flash Preview TTS",
+   "supportedGenerationMethods": [
+    "countTokens",
+    "generateContent"
+   ],
+   "inputTokenLimit": 8192,
+   "outputTokenLimit": 16384
+  },
+  {
+   "name": "models/gemini-2.5-pro-preview-tts",
+   "displayName": "Gemini 2.5 Pro Preview TTS",
+   "version": "gemini-2.5-pro-preview-tts-2025-05-19",
+   "description": "Gemini 2.5 Pro Preview TTS",
+   "supportedGenerationMethods": [
+    "countTokens",
+    "generateContent",
+    "batchGenerateContent"
+   ],
+   "inputTokenLimit": 8192,
+   "outputTokenLimit": 16384
+  },
+  {
+   "name": "models/gemini-3.1-flash-tts-preview",
+   "displayName": "Gemini 3.1 Flash TTS Preview",
+   "version": "3.1-flash-tts-preview",
+   "description": "Gemini 3.1 Flash TTS Preview",
+   "supportedGenerationMethods": [
+    "generateContent",
+    "countTokens",
+    "batchGenerateContent"
+   ],
+   "inputTokenLimit": 8192,
+   "outputTokenLimit": 16384
+  },
+  {
+   "name": "models/gemini-3.8-flash-tts",
+   "displayName": "Gemini 3.8 Flash TTS",
+   "version": "3.8-flash-tts",
+   "description": "Gemini 3.8 Flash TTS",
+   "supportedGenerationMethods": [
+    "generateContent",
+    "countTokens",
+    "batchGenerateContent"
+   ],
+   "inputTokenLimit": 8192,
+   "outputTokenLimit": 16384
+  },
+  {
+   "name": "models/gemini-3.8-flash-lite-tts",
+   "displayName": "Gemini 3.8 Flash Lite TTS",
+   "version": "3.8-flash-lite-tts",
+   "description": "Gemini 3.8 Flash Lite TTS",
+   "supportedGenerationMethods": [
+    "generateContent",
+    "countTokens",
+    "batchGenerateContent"
+   ],
+   "inputTokenLimit": 8192,
+   "outputTokenLimit": 16384
+  },
+  {
+   "name": "models/gemini-2.5-flash-native-audio-latest",
+   "displayName": "Gemini 2.5 Flash Native Audio Latest",
+   "version": "Gemini 2.5 Flash Native Audio Latest",
+   "description": "Latest release of Gemini 2.5 Flash Native Audio",
+   "supportedGenerationMethods": [
+    "countTokens",
+    "bidiGenerateContent"
+   ],
+   "inputTokenLimit": 131072,
+   "outputTokenLimit": 8192
+  },
+  {
+   "name": "models/gemini-2.5-flash-native-audio-preview-09-2025",
+   "displayName": "Gemini 2.5 Flash Native Audio Preview 09-2025",
+   "version": "gemini-2.5-flash-preview-native-audio-dialog-2025-05-19",
+   "description": "Gemini 2.5 Flash Native Audio Preview 09-2025",
+   "supportedGenerationMethods": [
+    "countTokens",
+    "bidiGenerateContent"
+   ],
+   "inputTokenLimit": 131072,
+   "outputTokenLimit": 8192
+  },
+  {
+   "name": "models/gemini-2.5-flash-native-audio-preview-12-2025",
+   "displayName": "Gemini 2.5 Flash Native Audio Preview 12-2025",
+   "version": "12-2025",
+   "description": "Gemini 2.5 Flash Native Audio Preview 12-2025",
+   "supportedGenerationMethods": [
+    "countTokens",
+    "bidiGenerateContent"
+   ],
+   "inputTokenLimit": 131072,
+   "outputTokenLimit": 8192
+  }
+ ],
+ "voices": {
+  "http": 200,
+  "sample": {
+   "keys": [
+    "voices",
+    "next_page_token"
+   ],
+   "first": {
+    "id": "achernar",
+    "type": "prebuilt",
+    "display_name": "Achernar",
+    "language_code": "en-US",
+    "region_code": "US",
+    "accent": "General American",
+    "persona": "Storyteller & Narrator",
+    "context": "Content & Media",
+    "gender": "female",
+    "pitch": "high",
+    "description": "Soft, calm, and soothing voice with a higher pitch. Recommended for quiet or personal storytelling."
+   }
+  }
+ },
+ "models_http": 200,
+ "model_count": 70
 }
