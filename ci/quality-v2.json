@@ -1,12 +1,11 @@
 {
   "branch": "quality-v2",
-  "commit": "b49e96809028e51ab3711cc00c4da38b6300291e",
+  "commit": "0476d8163870fe9b6e6e6f770ae2525f19e898ef",
+  "error": "no_junit_report",
   "failed": 0,
-  "failed_tests": [],
-  "failed_tests_more": 0,
-  "ok": true,
-  "passed": 652,
-  "skipped": 12,
-  "total": 664,
-  "ts": "2026-12-12T13:45:17.668206+00:00"
+  "ok": false,
+  "passed": 0,
+  "skipped": 0,
+  "total": 0,
+  "ts": "2026-12-12T13:53:39.856683+00:00"
 }
