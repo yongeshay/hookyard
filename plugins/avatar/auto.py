@@ -1,5 +1,9 @@
 """Pick the presenter route per job: Modal when it is configured and this month's Modal budget allows it, otherwise the
-free CPU route on the runner (local_musetalk). HOOKYARD_AVATAR=auto.
+free CPU route on the runner. HOOKYARD_AVATAR=auto.
+
+Free route order: `local_motion` (head motion, blinks, expression; gpu/motion_local.py) when its package and weights are
+on this machine, else `local_musetalk` (mouth only, on a still portrait). HOOKYARD_AVATAR_FREE=musetalk forces the
+MuseTalk route, =motion forces the motion route (no availability check).
 
 Before this route existed, a presenter job with no Modal budget parked in `waiting_for_gpu_budget`. With `auto` it is
 filmed on the runner instead (slower, $0, runner minutes booked on cost_ledger with a zero amount).
@@ -27,7 +31,7 @@ class Plugin(Avatar):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self._routes: dict[str, Avatar] = {}
-        self.route_name = "local_musetalk"
+        self.route_name = self.free_route()[0]
         self.route_reason = "not chosen yet: local by default"
 
     def _get(self, name: str) -> Avatar:
@@ -57,9 +61,25 @@ class Plugin(Avatar):
                 return False, f"presenter {presenter} has no portrait in the Modal gallery"
         return True, "Modal configured and within budget"
 
+    @staticmethod
+    def free_route() -> tuple[str, str]:
+        """The free CPU route: (plug-in name, why)."""
+        force = (os.environ.get("HOOKYARD_AVATAR_FREE") or "").strip().lower()
+        if force == "musetalk":
+            return "local_musetalk", "HOOKYARD_AVATAR_FREE=musetalk"
+        if force == "motion":
+            return "local_motion", "HOOKYARD_AVATAR_FREE=motion"
+        from plugins.avatar.local_motion import available
+        ok, why = available()
+        return ("local_motion", why) if ok else ("local_musetalk", f"motion route unavailable: {why}")
+
     def choose_route(self, conn, cost_cap_usd: float = 0.0, presenter: str | None = None) -> Avatar:
         ok, why = self.modal_ok(conn, cost_cap_usd, presenter)
-        self.route_name, self.route_reason = ("modal_presenter" if ok else "local_musetalk"), why
+        if ok:
+            self.route_name, self.route_reason = "modal_presenter", why
+        else:
+            free, free_why = self.free_route()
+            self.route_name, self.route_reason = free, f"{why}; {free_why}"
         return self._get(self.route_name)
 
     # ------------------------------------------------------------------ delegation (route chosen by Creators first)
@@ -92,3 +112,7 @@ class Plugin(Avatar):
 
     def sync_score(self, mp4: bytes):
         return self.route.sync_score(mp4)
+
+    def set_timeline(self, voice_wav: bytes, chunks: dict) -> None:
+        if hasattr(self.route, "set_timeline"):
+            self.route.set_timeline(voice_wav, chunks)

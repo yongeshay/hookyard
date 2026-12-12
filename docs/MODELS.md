@@ -14,11 +14,38 @@ Every model and weight file the engine runs, with its licence and source. Rule: 
 | Talking presenter (product) | **MuseTalk 1.5** (default engine) | MIT (code and weights) plus helpers listed below | https://github.com/TMElyralab/MuseTalk | The engine the M8 rehearsal filmed with (Modal CPU). Since 2026-12-11 also the free CPU route on GitHub Actions runners (`local_musetalk`, `gpu/musetalk_local.py`): same pinned commit and weights, run in-process with torch 2.5.1 (CPU wheel), fp32. |
 | Talking presenter, latent decoder of the free CPU route (default there) | **TAESD** (`madebyollin/taesd`, Tiny AutoEncoder for Stable Diffusion, 2.4 M parameters) | MIT | https://huggingface.co/madebyollin/taesd , https://github.com/madebyollin/taesd | Decodes MuseTalk's output latents instead of the sd-vae-ft-mse decoder: 3.5x cheaper per frame on the runner (measured, see PROGRESS "Free CPU presenter route"), very slightly softer and warmer; its colours are matched to the full decoder once per clip. `HOOKYARD_MUSETALK_DECODER=full` switches back. |
 | Presenter faces on CPU (free route) | **Stable Diffusion XL base 1.0** + **sdxl-vae-fp16-fix**, run once on a GitHub Actions CPU runner (`ci/make_portrait.py`, presenter `h01`) | as above | as above | 704x1248, 12 steps DPM++ 2M Karras, UNet stored in bfloat16 and computed in fp32 layer by layer (diffusers layerwise casting) so it fits a 7 GB runner. The portrait and how it was made are in `assets/presenters/h01.{png,json}`; never regenerated per video. |
+| Talking presenter, free CPU route WITH head motion (default free route since 2026-12-11, `local_motion`) | **Ampixa talkinghead** (`ampixa/talkinghead`, code commit `973b8d41`, weights revision `4b65dd2b`): distilled HuBERT audio encoder, one-step distilled Ditto motion model (LMDM), LivePortrait appearance / motion extractors, stitching network, distilled warp, and either the 2x-pruned "realtime" decoder (default) or Ditto's original SPADE decoder ("full") | Apache-2.0 code and weights (HF card `license: apache-2.0`; NOTICE credits Ditto Apache-2.0, LivePortrait MIT, S2G-MDDiffusion MIT, rotary-embedding-torch MIT, ConvNeXt-V2 code MIT) | https://github.com/Ampixa/talkinghead , https://huggingface.co/ampixa/talkinghead | See "Head-motion presenter (CPU)" below for the helper models and caveats. MediaPipe face landmarker replaces InsightFace. |
 | Talking presenter (alternative) | **LatentSync 1.5** | Apache-2.0 code, CreativeML OpenRAIL++-M weights | https://github.com/bytedance/LatentSync | Deployed and bake-off tested; its SyncNet evaluator is used for measurement only. |
 | Talking presenter (shortlisted, never run) | EchoMimic v1 accelerated | Apache-2.0 | https://github.com/antgroup/echomimic | Image build failed once; never ran. |
 | Face landmarks | MediaPipe Face Mesh | Apache-2.0 | https://github.com/google-ai-edge/mediapipe | Framing and the detector swap for both presenter engines. |
+| Face landmarks with pose (presenter crop of `local_motion`, and the bake-off measures) | MediaPipe **Face Landmarker** (`face_landmarker.task`, shipped in the talkinghead weights, `common/face_landmarker.task`) | Apache-2.0 | https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker | 478 landmarks, eye state and the face rotation matrix (head pose for `ci/presenter_metrics.py`). |
 
 Results of the bake-off (measured numbers) are in `docs/PROGRESS.md` ("M3 notes") and `status/m3-bakeoff.json` on the `ci-status` branch.
+
+## Head-motion presenter (CPU, free; checked 2026-12-11)
+
+Why: the MuseTalk route redraws only the mouth of one still photo ("a photo with the mouth barely moving"). These engines
+animate the whole head from the voice. Rule as above: code, weights and every helper model must allow commercial use;
+no driving video of a real person (audio-driven motion only); the face stays a synthetic presenter.
+
+| Engine | Code | Weights | Helper models | CPU cost (measured) | Verdict |
+|---|---|---|---|---|---|
+| **Ampixa talkinghead** (distilled Ditto + LivePortrait) | Apache-2.0 (NOTICE: Ditto Apache-2.0; LivePortrait, S2G-MDDiffusion, rotary-embedding-torch, ConvNeXt-V2 code: MIT) | Apache-2.0 (HF card). Students distilled from Ditto's released weights (Apache-2.0 repo); appearance / motion extractor, stitching and the full decoder are Ditto's / LivePortrait's own weights | MediaPipe Face Landmarker (Apache-2.0). No InsightFace, no BFM, no FLAME, no ConvNeXt-V2 ImageNet weights shipped | see PROGRESS "Presenter with head motion" | **Chosen** (`local_motion`, realtime renderer). |
+| Ditto (Ant Group), original | Apache-2.0 | Apache-2.0 (LICENSE file in the HF repo; card has no tag) | Bundles InsightFace `det_10g.onnx` / `2d106det.onnx` (non-commercial) for the crop; the PyTorch path also ships MediaPipe `face_landmarker.task` and LivePortrait's `landmark203.onnx` | Its 45.5M warp + 55M SPADE decoder are heavier than talkinghead's "full" tier (which keeps the same decoder): 3x+ the realtime tier | **Not used directly**: talkinghead is the same model family with the InsightFace crop already replaced by MediaPipe and smaller networks; the "full" bake-off arm stands in for Ditto-class rendering quality. |
+| LivePortrait (Kuaishou) | MIT | MIT (HF) | InsightFace detector + 106-point landmarks in the default pipeline (non-commercial); X-Pose for animals (not needed) | Same SPADE decoder as above | Needs a driving motion: used here only as the renderer inside talkinghead, never driven by video of a real person. |
+| JoyVASA (JD Health) | MIT | per repo | LivePortrait renderer with InsightFace; audio encoder wav2vec2-base (Apache-2.0) or chinese-hubert-base; motion model trained on HDTF / CelebV-HQ (research datasets) | LivePortrait full decoder | **Not chosen**: InsightFace in the pipeline, same heavy decoder, training-data terms unclear. |
+| ARTalk | MIT | MIT | Needs FLAME (`FLAME_with_eye.pt`), separate non-commercial-style registration licence | GPU-oriented | **Rejected**: FLAME licence. |
+| SadTalker | Apache-2.0 "except third-party components" | MIT (HF) | Basel Face Model (3DMM, non-commercial research), GFPGAN enhancer optional | CPU possible, older, lower quality | **Rejected**: BFM dependency (as in the M3 review). |
+| PC-Talk | - | - | - | - | Repository could not be read from the build workspace (not public under the name given); not evaluated. |
+| Face restorers (GFPGAN / CodeFormer) | GFPGAN Apache-2.0 code but uses facexlib detectors trained with non-commercial data; CodeFormer S-Lab non-commercial licence | | | | **Not used**: CodeFormer is non-commercial; GFPGAN's helper models are unclear. No face restorer in the product path. |
+
+Caveats on talkinghead, written down so the owner can judge: (1) its training record (TRAIN.md) lists open-licence
+speech (LibriSpeech CC BY 4.0, OpenSLR 54 CC BY-SA 4.0, FLEURS CC BY 4.0) and 2,495 Creative Commons portraits whose
+per-image list "was not kept"; (2) the teacher (Ditto) and LivePortrait were trained by their authors on research video
+datasets; the released weights carry Apache-2.0 / MIT, which is what this rule checks, but dataset terms are not
+re-licensed by a weight licence; (3) LivePortrait's motion extractor architecture comes from ConvNeXt-V2 (whose
+ImageNet weights are CC-BY-NC); talkinghead ships LivePortrait's trained extractor weights, not the ImageNet ones.
+None of these blocks commercial use under the published licences; the owner should still read them before selling.
 
 ## Voice (TTS, CPU)
 

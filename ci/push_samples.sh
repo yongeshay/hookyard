@@ -5,6 +5,8 @@
 #   ci/push_samples.sh <dest-dir> <file>...        e.g. ci/push_samples.sh m4 out/base.mp4 out/sheet.jpg   (M4 style)
 #   ci/push_samples.sh <local-dir> <dest-dir>      e.g. ci/push_samples.sh out/samples m3/musetalk-cpu     (M3 style)
 # Add --replace as the first argument to empty <dest-dir> before copying (otherwise files merge into it).
+# SAMPLES_REMOVE="m3 m4 m8" also deletes those top-level folders from the branch in the same rewrite (to free space
+# under the 40 MB cap; `real` can never be removed this way).
 #
 # Rules: only <dest-dir> changes; every other folder on the branch is kept. Same file name = overwritten.
 # Files over 8 MB are skipped and named; the whole branch must stay under 40 MB or nothing is pushed.
@@ -44,6 +46,10 @@ for attempt in 1 2 3 4 5; do
     lease="--force-with-lease=refs/heads/samples:"
   fi
   if [ "$replace" = 1 ]; then rm -rf "${work:?}/new/$dest"; fi
+  for gone in ${SAMPLES_REMOVE:-}; do
+    if [[ "$gone" =~ ^[a-z0-9][a-z0-9_-]*$ ]] && [ "$gone" != "real" ]; then rm -rf "${work:?}/new/$gone"; echo "samples: removing $gone/";
+    else echo "samples: refusing to remove '$gone'" >&2; exit 2; fi
+  done
   mkdir -p "$work/new/$dest"
   for f in ${files[@]+"${files[@]}"}; do
     [ -f "$f" ] || { echo "samples: missing $f"; continue; }

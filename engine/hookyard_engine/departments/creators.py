@@ -149,6 +149,8 @@ def render(ctx, payload):
             # `waiting_for_gpu_budget` by the worker (not failed) and released when the budget allows it again.
             budgets.check_modal(conn, ctx.plugins.settings.cost_cap_usd, est, f"creators.render ({len(todo)} clips)")
         ctx.heartbeat(f"filming {len(todo)} clips")
+        if hasattr(avatar, "set_timeline"):        # motion route: body chunks are pieces of one motion timeline
+            avatar.set_timeline(base_audio.data, {f"c{c.index}": (c.start, c.end) for c in chunks})
         before = len(avatar.usage())
 
         def keep(key, media):                      # store each clip as it arrives: a later failure keeps it
