@@ -1,0 +1,19 @@
+{
+ "days": {
+  "2026-12-12": 3
+ },
+ "log": [
+  {
+   "day": "2026-12-12",
+   "note": "seeded to 2: requests made earlier that day by a run that did not write this ledger"
+  },
+  {
+   "day": "2026-12-12",
+   "http": 200,
+   "model": "gemini-3.8-flash-tts",
+   "run": "48975867980",
+   "shape": "interactions",
+   "t": "2026-12-12T12:48:51Z"
+  }
+ ]
+}
