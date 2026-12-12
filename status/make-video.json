@@ -15,32 +15,32 @@
   "duration_s": 23.933,
   "edit_timings": {
    "assemble": {
-    "cpu_s": 0.95,
-    "wall_s": 0.87
+    "cpu_s": 1.29,
+    "wall_s": 1.18
    },
    "broll_music_plan": {
     "cpu_s": 0.0,
     "wall_s": 0.0
    },
    "cut_and_audio": {
-    "cpu_s": 0.75,
-    "wall_s": 0.71
+    "cpu_s": 1.13,
+    "wall_s": 1.08
    },
    "gates": {
-    "cpu_s": 10.39,
-    "wall_s": 5.41
+    "cpu_s": 14.05,
+    "wall_s": 7.08
    },
    "render_body_segment": {
-    "cpu_s": 15.92,
-    "wall_s": 4.69
+    "cpu_s": 23.59,
+    "wall_s": 6.81
    },
    "render_hook_segment": {
-    "cpu_s": 2.87,
-    "wall_s": 0.94
+    "cpu_s": 4.01,
+    "wall_s": 1.57
    },
    "whisper": {
-    "cpu_s": 5.9,
-    "wall_s": 2.97
+    "cpu_s": 7.24,
+    "wall_s": 3.65
    }
   },
   "failed_gates": [],
@@ -59,7 +59,7 @@
    "resolution_fps": true
   },
   "gates_ok": true,
-  "id": 197,
+  "id": 198,
   "measured": {
    "audio": {
     "clipped": 0,
@@ -133,7 +133,7 @@
   "base_videos_per_week": 3.1,
   "compute_s_per_footage_s": 130.8,
   "finished_per_base_video": 1,
-  "measured_at": "2026-12-12T13:40:12.984308+00:00",
+  "measured_at": "2026-12-12T13:49:30.875255+00:00",
   "note": "CPU route: about 3.1 base videos (3 finished) a week on 1000 free runner-minutes a month; a public repo has no minute limit",
   "route": "local_motion (GitHub Actions CPU, no Modal)",
   "runner_minutes_per_base_video": 75,
@@ -147,7 +147,7 @@
   "words": 66
  },
  "clips_placed": 6,
- "cost_ledger_row": "runner_minutes=69.0; GitHub Actions CPU runner-minutes, $0 on the free plan (2 film jobs, talkinghead-local-full, 30.1s footage)",
+ "cost_ledger_row": "runner_minutes=69.0; GitHub Actions CPU runner-minutes, $0 on the free plan (2 film jobs, talkinghead-local-full, 30.1s footage) (booked by the filming run; this re-edit run adds no filming)",
  "error_classes": [
   "MediaError"
  ],
@@ -168,13 +168,13 @@
   "cy": 0.4093,
   "h": 0.2466
  },
- "finish_wall_s": 159.2,
- "finished_at": "2026-12-12T13:40:16.954138+00:00",
+ "finish_wall_s": 170.8,
+ "finished_at": "2026-12-12T13:49:36.401713+00:00",
  "gates_ok": true,
  "github": {
   "ref": "quality-v2",
-  "run_id": "48976790950",
-  "sha": "f50eb919371338bfac53b51a4475428e0a171e79"
+  "run_id": "48981340277",
+  "sha": "b49e96809028e51ab3711cc00c4da38b6300291e"
  },
  "hooks": {
   "approved": [
@@ -249,52 +249,52 @@
    "job_id": 75,
    "status": "done",
    "type": "voice.synthesize",
-   "wall_s": 17.0
+   "wall_s": 12.6
   },
   {
    "attempts": 1,
    "error": null,
    "error_class": null,
-   "job_id": 82,
+   "job_id": 87,
    "status": "done",
    "type": "creators.render",
-   "wall_s": 8.0
+   "wall_s": 8.3
   },
   {
    "attempts": 1,
    "error": null,
    "error_class": null,
-   "job_id": 83,
+   "job_id": 88,
    "status": "done",
    "type": "edit.compose",
-   "wall_s": 17.1
+   "wall_s": 21.8
   },
   {
    "attempts": 1,
-   "error": "MediaError: 1 variants failed; the 1 finished ones are kept and will not be redone",
+   "error": "MediaError: 1 variants failed (B: MediaError variant failed checks: video); the 1 finished ones are kept and will not be redone",
    "error_class": "MediaError",
-   "job_id": 84,
+   "job_id": 89,
    "status": "queued",
    "type": "variants.make",
-   "wall_s": 11.5
+   "wall_s": 14.0
   },
   {
    "attempts": 2,
-   "error": "MediaError: 1 variants failed; the 1 finished ones are kept and will not be redone",
+   "error": "MediaError: 1 variants failed (B: MediaError variant failed checks: video); the 1 finished ones are kept and will not be redone",
    "error_class": "MediaError",
-   "job_id": 84,
+   "job_id": 89,
    "status": "queued",
    "type": "variants.make",
-   "wall_s": 11.4
+   "wall_s": 13.7
   },
   {
    "attempts": 3,
-   "error": "MediaError: 1 variants failed; the 1 finished ones are kept and will not be redone",
+   "error": "MediaError: 1 variants failed (B: MediaError variant failed checks: video); the 1 finished ones are kept and will not be redone",
    "error_class": "MediaError",
-   "job_id": 84,
+   "job_id": 89,
    "status": "dead",
    "type": "variants.make",
-   "wall_s": 11.4
+   "wall_s": 13.9
   }
  ],
  "llm": {
@@ -445,9 +445,16 @@
   "hooks": [],
   "scripts": []
  },
+ "reedit": {
+  "jobs_removed": 2,
+  "render_jobs_reopened": 1,
+  "videos_removed": [
+   197
+  ]
+ },
  "rows_written": {
   "ad_tests": 0,
-  "agent_log": 32,
+  "agent_log": 45,
   "approvals": 0,
   "avatars": 1,
   "brand_kits": 1,
@@ -475,11 +482,11 @@
    },
    "finish": {
     "billed_min": 4,
-    "wall_min": 3.56
+    "wall_min": 3.53
    },
    "prepare": {
     "billed_min": 2,
-    "wall_min": 1.63
+    "wall_min": 1.55
    }
   },
   "note": "finish job measured up to the report step; billing rounds each job up to the minute",
@@ -487,13 +494,13 @@
  },
  "samples": {
   "files": {
-   "contact_sheet.jpg": 269343,
-   "variant-197-A.mp4": 4762463,
-   "variant-197-A_run.jpg": 48471,
-   "variant-197-A_spread.jpg": 130706,
-   "video-51.mp4": 4835020,
+   "contact_sheet.jpg": 269486,
+   "variant-198-A.mp4": 4761446,
+   "variant-198-A_run.jpg": 48471,
+   "variant-198-A_spread.jpg": 130762,
+   "video-51.mp4": 4834095,
    "video-51_run.jpg": 47077,
-   "video-51_spread.jpg": 132584
+   "video-51_spread.jpg": 132528
   },
   "folder": "quality-v2"
  },
@@ -627,25 +634,25 @@
   "creators.render": {
    "failed": 0,
    "runs": 1,
-   "wall_s": 8.0
+   "wall_s": 8.3
   },
   "edit.compose": {
    "failed": 0,
    "runs": 1,
-   "wall_s": 17.1
+   "wall_s": 21.8
   },
   "variants.make": {
    "failed": 3,
    "runs": 3,
-   "wall_s": 34.3
+   "wall_s": 41.6
   },
   "voice.synthesize": {
    "failed": 0,
    "runs": 1,
-   "wall_s": 17.0
+   "wall_s": 12.6
   }
  },
- "started_at": "2026-12-12T12:57:08.107458+00:00",
+ "started_at": "2026-12-12T13:45:32.161058+00:00",
  "step": "finish",
  "sync_score": {
   "best_lag_frames": 0,
@@ -735,6 +742,6 @@
   "voice_id": "Sulafat"
  },
  "voice_reread": true,
- "wall_s": 19.5,
+ "wall_s": 16.6,
  "workflow": "make-video"
 }
