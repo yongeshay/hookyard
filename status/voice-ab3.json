@@ -4,6 +4,467 @@
  "caveat": "F0 variation is only a rough proxy for 'not monotone'. It can flag a flat voice, but a voice with large pitch movement can still sound unnatural, and a voice with less can still sound engaged through timing and loudness. Word error rate catches dropped or mispronounced words, not the quality of the delivery. Listening decides. Nobody on the team can hear audio: nothing here claims how a clip sounds.",
  "arms": [
   {
+   "file": "A-gemini-sulafat",
+   "model": "Gemini TTS (Google, free tier)",
+   "plugin": "gemini_tts",
+   "style": "style note: warm, upbeat American woman in her late twenties talking to camera",
+   "voice": "Sulafat",
+   "listen": "A synthetic prebuilt voice steered by a written style note: check whether it sounds conversational rather than like an announcer, and whether pauses and the brand name 'Lumavale' are right.",
+   "raw_duration_s": 24.241,
+   "synth_wall_s": 7.7,
+   "model_synth_s": 7.7,
+   "timing_source": "spread over the whole read",
+   "seed": null,
+   "text_given_to_model": "Not sure where to start with your skincare routine?\n\nMost advice online is pretty generic. You want something that fits your own habits.\n\nAt Loo ma vale, you share your routine and upload a few photos. Within fourteen days, you get a personalized guide. It covers more than forty skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year.\n\nSee how the guide works at Loo ma vale dot example.",
+   "units": null,
+   "pause_scale": null,
+   "tempo": 1.0,
+   "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "nproc": 4,
+   "machine": "x86_64",
+   "github_runner": true,
+   "gemini": {
+    "model": "gemini-3.8-flash-tts",
+    "api_shape": "interactions",
+    "cache_hit": false,
+    "requests_used": 1,
+    "request_log": [
+     {
+      "model": "gemini-3.8-flash-tts",
+      "shape": "interactions",
+      "http": 200,
+      "s": 7.6,
+      "usage": {
+       "total_tokens": 711,
+       "total_input_tokens": 96,
+       "input_tokens_by_modality": [
+        {
+         "modality": "text",
+         "tokens": 96
+        }
+       ],
+       "total_cached_tokens": 0,
+       "total_output_tokens": 615,
+       "output_tokens_by_modality": [
+        {
+         "modality": "audio",
+         "tokens": 615
+        }
+       ],
+       "total_tool_use_tokens": 0,
+       "total_thought_tokens": 0,
+       "initial_input_tokens": 96
+      }
+     }
+    ],
+    "usage": {
+     "total_tokens": 711,
+     "total_input_tokens": 96,
+     "input_tokens_by_modality": [
+      {
+       "modality": "text",
+       "tokens": 96
+      }
+     ],
+     "total_cached_tokens": 0,
+     "total_output_tokens": 615,
+     "output_tokens_by_modality": [
+      {
+       "modality": "audio",
+       "tokens": 615
+      }
+     ],
+     "total_tool_use_tokens": 0,
+     "total_thought_tokens": 0,
+     "initial_input_tokens": 96
+    },
+    "pauses_s": [
+     0.48,
+     0.24,
+     0.43,
+     0.27,
+     0.2,
+     0.22,
+     0.2,
+     0.37
+    ],
+    "fallback": null,
+    "style_note": "a warm, upbeat American woman in her late twenties talking to camera like a friend: conversational and relaxed, natural pace of about 165 words a minute, smiling, not an announcer, no dramatic reading"
+   },
+   "input_loudness": {
+    "input_lufs": -22.47,
+    "input_peak_db": -5.95
+   },
+   "measures": {
+    "duration_s": 24.23,
+    "speaking_rate": {
+     "words": 72,
+     "wpm_overall": 178.3,
+     "wpm_while_speaking": 197.6
+    },
+    "pitch": {
+     "median_hz": 204.1,
+     "mean_hz": 212.6,
+     "sd_hz": 52.5,
+     "sd_semitones": 4.52,
+     "range_semitones_p5_p95": 12.85,
+     "range_semitones_min_max": 29.81,
+     "sd_semitones_within_phrases": 4.39,
+     "voiced_fraction": 0.516,
+     "tracker": "Praat autocorrelation (parselmouth), 75-450 Hz, 10 ms step"
+    },
+    "energy": {
+     "sd_db": 8.21,
+     "p10_p90_range_db": 21.55,
+     "mean_db": -20.4
+    },
+    "pauses": {
+     "count_over_0_15s": 9,
+     "count_over_0_4s": 1,
+     "lengths_s": [
+      0.47,
+      0.21,
+      0.38,
+      0.25,
+      0.18,
+      0.19,
+      0.17,
+      0.15,
+      0.35
+     ],
+     "total_s": 2.35,
+     "mean_s": 0.26,
+     "max_s": 0.47,
+     "leading_s": 0.02,
+     "trailing_s": 0.0
+    },
+    "whisper": {
+     "wer_strict": 0.027,
+     "wer_adjusted": 0.0,
+     "wer_adjusted_note": "same, but brand name and address spellings (lumavale / luma vale, dot), UK/US spelling (visualisations) and any time/anytime count as equal",
+     "script_words": 73,
+     "heard_words": 73,
+     "heard_text": "Not sure where to start with your skincare routine. Most advice online is pretty generic. You want something that fits your own habits. At LumaVail, you share your routine and upload a few photos. Within 14 days, you get a personalized guide. It covers more than 40 skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year. See how the guide works at LumaVail.example.",
+     "heard_tail": "the guide works at lumavail example",
+     "differences": [
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavail"
+      },
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavail"
+      }
+     ]
+    },
+    "joins": {
+     "count": 9,
+     "pitch_jump_st_median": 8.57,
+     "pitch_jump_st_max": 13.84,
+     "loudness_jump_db_median": 4.9,
+     "loudness_jump_db_max": 16.9,
+     "joins": [
+      {
+       "at_s": 2.27,
+       "pause_s": 0.47,
+       "pitch_jump_st": 8.0,
+       "loudness_jump_db": 4.1
+      },
+      {
+       "at_s": 4.74,
+       "pause_s": 0.21,
+       "pitch_jump_st": 13.84,
+       "loudness_jump_db": 5.0
+      },
+      {
+       "at_s": 7.06,
+       "pause_s": 0.38,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 16.9
+      },
+      {
+       "at_s": 10.78,
+       "pause_s": 0.25,
+       "pitch_jump_st": 11.76,
+       "loudness_jump_db": 0.2
+      },
+      {
+       "at_s": 13.73,
+       "pause_s": 0.18,
+       "pitch_jump_st": 9.14,
+       "loudness_jump_db": 2.6
+      },
+      {
+       "at_s": 16.31,
+       "pause_s": 0.19,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 11.8
+      },
+      {
+       "at_s": 17.44,
+       "pause_s": 0.17,
+       "pitch_jump_st": 2.58,
+       "loudness_jump_db": 0.5
+      },
+      {
+       "at_s": 19.18,
+       "pause_s": 0.15,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 13.6
+      },
+      {
+       "at_s": 21.44,
+       "pause_s": 0.35,
+       "pitch_jump_st": 5.66,
+       "loudness_jump_db": 4.9
+      }
+     ]
+    },
+    "peak_dbfs": -2.6
+   },
+   "mp3_bytes": 388652,
+   "cost": {
+    "free_tier_usd": 0.0,
+    "paid_equivalent_usd": 0.0056,
+    "output_tokens": 615,
+    "input_tokens": 96,
+    "tokens_estimated": "input"
+   }
+  },
+  {
+   "file": "B-gemini-aoede",
+   "model": "Gemini TTS (Google, free tier)",
+   "plugin": "gemini_tts",
+   "style": "same style note as A",
+   "voice": "Aoede",
+   "listen": "The same request with a second prebuilt voice: compare warmth and pacing with A.",
+   "raw_duration_s": 23.1,
+   "synth_wall_s": 7.5,
+   "model_synth_s": 7.5,
+   "timing_source": "spread over the whole read",
+   "seed": null,
+   "text_given_to_model": "Not sure where to start with your skincare routine?\n\nMost advice online is pretty generic. You want something that fits your own habits.\n\nAt Loo ma vale, you share your routine and upload a few photos. Within fourteen days, you get a personalized guide. It covers more than forty skin checkpoints. Membership is yearly, and you can cancel anytime. You even get an updated guide each year.\n\nSee how the guide works at Loo ma vale dot example.",
+   "units": null,
+   "pause_scale": null,
+   "tempo": 1.0,
+   "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+   "nproc": 4,
+   "machine": "x86_64",
+   "github_runner": true,
+   "gemini": {
+    "model": "gemini-3.8-flash-tts",
+    "api_shape": "interactions",
+    "cache_hit": false,
+    "requests_used": 1,
+    "request_log": [
+     {
+      "model": "gemini-3.8-flash-tts",
+      "shape": "interactions",
+      "http": 200,
+      "s": 7.5,
+      "usage": {
+       "total_tokens": 674,
+       "total_input_tokens": 96,
+       "input_tokens_by_modality": [
+        {
+         "modality": "text",
+         "tokens": 96
+        }
+       ],
+       "total_cached_tokens": 0,
+       "total_output_tokens": 578,
+       "output_tokens_by_modality": [
+        {
+         "modality": "audio",
+         "tokens": 578
+        }
+       ],
+       "total_tool_use_tokens": 0,
+       "total_thought_tokens": 0,
+       "initial_input_tokens": 96
+      }
+     }
+    ],
+    "usage": {
+     "total_tokens": 674,
+     "total_input_tokens": 96,
+     "input_tokens_by_modality": [
+      {
+       "modality": "text",
+       "tokens": 96
+      }
+     ],
+     "total_cached_tokens": 0,
+     "total_output_tokens": 578,
+     "output_tokens_by_modality": [
+      {
+       "modality": "audio",
+       "tokens": 578
+      }
+     ],
+     "total_tool_use_tokens": 0,
+     "total_thought_tokens": 0,
+     "initial_input_tokens": 96
+    },
+    "pauses_s": [
+     0.48,
+     0.27,
+     0.36,
+     0.24,
+     0.36,
+     0.21,
+     0.31,
+     0.26,
+     0.3
+    ],
+    "fallback": null,
+    "style_note": "a warm, upbeat American woman in her late twenties talking to camera like a friend: conversational and relaxed, natural pace of about 165 words a minute, smiling, not an announcer, no dramatic reading"
+   },
+   "input_loudness": {
+    "input_lufs": -22.52,
+    "input_peak_db": -5.2
+   },
+   "measures": {
+    "duration_s": 23.1,
+    "speaking_rate": {
+     "words": 72,
+     "wpm_overall": 187.0,
+     "wpm_while_speaking": 209.0
+    },
+    "pitch": {
+     "median_hz": 203.6,
+     "mean_hz": 208.6,
+     "sd_hz": 49.7,
+     "sd_semitones": 4.19,
+     "range_semitones_p5_p95": 13.34,
+     "range_semitones_min_max": 28.64,
+     "sd_semitones_within_phrases": 3.66,
+     "voiced_fraction": 0.557,
+     "tracker": "Praat autocorrelation (parselmouth), 75-450 Hz, 10 ms step"
+    },
+    "energy": {
+     "sd_db": 8.51,
+     "p10_p90_range_db": 23.09,
+     "mean_db": -20.6
+    },
+    "pauses": {
+     "count_over_0_15s": 9,
+     "count_over_0_4s": 1,
+     "lengths_s": [
+      0.4,
+      0.25,
+      0.33,
+      0.16,
+      0.34,
+      0.19,
+      0.26,
+      0.24,
+      0.26
+     ],
+     "total_s": 2.43,
+     "mean_s": 0.27,
+     "max_s": 0.4,
+     "leading_s": 0.0,
+     "trailing_s": 0.0
+    },
+    "whisper": {
+     "wer_strict": 0.027,
+     "wer_adjusted": 0.027,
+     "wer_adjusted_note": "same, but brand name and address spellings (lumavale / luma vale, dot), UK/US spelling (visualisations) and any time/anytime count as equal",
+     "script_words": 73,
+     "heard_words": 73,
+     "heard_text": "Not sure where to start with your skincare routine. Most advice online is pretty generic. You want something that fits your own habits. At LumaValley, you share your routine and upload a few photos. Within 14 days, you get a personalized guide. It covers more than 40 skin checkpoints. Membership is yearly and you can cancel anytime. You even get an updated guide each year. See how the guide works at lumavalay.example.",
+     "heard_tail": "the guide works at lumavalay example",
+     "differences": [
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavalley"
+      },
+      {
+       "op": "replace",
+       "script": "lumavale",
+       "heard": "lumavalay"
+      }
+     ]
+    },
+    "joins": {
+     "count": 9,
+     "pitch_jump_st_median": 10.12,
+     "pitch_jump_st_max": 13.86,
+     "loudness_jump_db_median": 7.8,
+     "loudness_jump_db_max": 14.3,
+     "joins": [
+      {
+       "at_s": 2.26,
+       "pause_s": 0.4,
+       "pitch_jump_st": 0.34,
+       "loudness_jump_db": 1.5
+      },
+      {
+       "at_s": 4.57,
+       "pause_s": 0.25,
+       "pitch_jump_st": 10.12,
+       "loudness_jump_db": 7.8
+      },
+      {
+       "at_s": 6.7,
+       "pause_s": 0.33,
+       "pitch_jump_st": 9.16,
+       "loudness_jump_db": 13.4
+      },
+      {
+       "at_s": 10.6,
+       "pause_s": 0.16,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 9.4
+      },
+      {
+       "at_s": 13.22,
+       "pause_s": 0.34,
+       "pitch_jump_st": 11.67,
+       "loudness_jump_db": 0.0
+      },
+      {
+       "at_s": 14.31,
+       "pause_s": 0.19,
+       "pitch_jump_st": 3.84,
+       "loudness_jump_db": 3.2
+      },
+      {
+       "at_s": 15.94,
+       "pause_s": 0.26,
+       "pitch_jump_st": null,
+       "loudness_jump_db": 14.3
+      },
+      {
+       "at_s": 18.49,
+       "pause_s": 0.24,
+       "pitch_jump_st": 11.54,
+       "loudness_jump_db": 2.0
+      },
+      {
+       "at_s": 20.47,
+       "pause_s": 0.26,
+       "pitch_jump_st": 13.86,
+       "loudness_jump_db": 12.2
+      }
+     ]
+    },
+    "peak_dbfs": -2.9
+   },
+   "mp3_bytes": 370604,
+   "cost": {
+    "free_tier_usd": 0.0,
+    "paid_equivalent_usd": 0.0053,
+    "output_tokens": 578,
+    "input_tokens": 96,
+    "tokens_estimated": "input"
+   }
+  },
+  {
    "file": "C-chatterbox-female-calm",
    "model": "Chatterbox 500M (Resemble AI) on a synthetic Kokoro reference voice",
    "plugin": "chatterbox_female",
@@ -683,15 +1144,15 @@
  "failed_arms": [],
  "loudness": "every file: loudnorm to -16 LUFS, true peak -2.5 dBFS, 128 kbps mono MP3",
  "runner": {
-  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
   "nproc": 4,
   "machine": "x86_64",
   "github_runner": true
  },
- "generated_at": "2026-12-11T22:10:30Z",
+ "generated_at": "2026-12-12T12:35:05Z",
  "github": {
-  "sha": "1f8b16c509b0f5a76a7a02be07a51982275db8cb",
-  "run_id": "48886275130",
+  "sha": "d0775ad92ca15a8fea9af2d52b0d1d9f617d1583",
+  "run_id": "48974627849",
   "ref": "voice-natural"
  }
 }
