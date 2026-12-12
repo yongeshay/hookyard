@@ -1,0 +1,19 @@
+{
+  "added": 40,
+  "by_source": {
+    "seed": 40
+  },
+  "commit": "2e4508f0cfba8b3c5f8187ee2913091f588a2d52",
+  "database": "live",
+  "error_classes": [],
+  "ok": true,
+  "profiles": 2,
+  "skipped_existing": 40,
+  "source_status": {
+    "meta_ads": "inactive: META_AD_LIBRARY_TOKEN not set",
+    "seed": "ok: 40 rows (seed library, not live)",
+    "youtube": "inactive: YOUTUBE_API_KEY not set"
+  },
+  "trends_plugin": "auto",
+  "ts": "2026-12-12T19:52:51.197159+00:00"
+}
