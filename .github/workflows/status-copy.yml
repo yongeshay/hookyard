@@ -1,0 +1,31 @@
+name: status-copy
+
+# Keeps a named copy of the latest make-video status on ci-status: put the name (a-z, 0-9, dashes) on the first line of
+# ci/triggers/status-copy and push; status/make-video.json is copied to status/<name>.json. No secrets, under a minute.
+on:
+  push:
+    branches: [main, dev, quality-v2]
+    paths: ["ci/triggers/status-copy"]
+
+permissions:
+  contents: write
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          name=$(grep -v '^#' ci/triggers/status-copy | head -1 | tr -d '[:space:]')
+          [[ "$name" =~ ^[a-z0-9][a-z0-9-]{1,40}$ ]] || { echo "bad name"; exit 1; }
+          git clone --quiet --depth 1 --branch ci-status "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/cs
+          python3 - "$name" <<'PY'
+          import json, sys
+          s = json.load(open("/tmp/cs/status/make-video.json"))
+          json.dump(s, open("/tmp/copy.json", "w"), indent=1, sort_keys=True, default=str)
+          PY
+          ci/push_status.sh "status/${name}.json" /tmp/copy.json
