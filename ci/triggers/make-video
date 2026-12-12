@@ -1,5 +1,8 @@
 sample-spec-test
 nonce=q2
-mode=voice
+mode=full
+presenter=auto
+renderer=full
+voice=gemini_tts
 gemini_daily=6
-# rerun 2: the same script; the voice is re-read from the cached Gemini audio (no new request expected)
+max_minutes=150
