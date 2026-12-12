@@ -109,7 +109,7 @@ this route, instead of parking in `waiting_for_gpu_budget`), `HOOKYARD_MUSETALK_
 
 ## Voices (free CPU routes) and the read director
 
-`HOOKYARD_VOICE` picks the voice plug-in (default unchanged: `stub` offline, `kokoro` in make-video):
+`HOOKYARD_VOICE` picks the voice plug-in (default: `stub` offline; **`gemini_tts`, voice Sulafat, in make-video and engine-run since branch `quality-v2`**; it falls back to `kokoro_directed`, `af_heart`, and says so):
 
 | Plug-in | What it is | Cost on a 2-vCPU runner (25 s of speech) | Built-in voices |
 |---|---|---|---|
@@ -119,7 +119,7 @@ this route, instead of parking in `waiting_for_gpu_budget`), `HOOKYARD_MUSETALK_
 | `chatterbox` | Chatterbox 500M (MIT) with `exaggeration` / `cfg_weight`, through the director | several minutes | one built-in voice (sounds like a man) |
 | `qwen3tts` | Qwen3-TTS 0.6B CustomVoice (Apache-2.0) through the director | several minutes, needs about 6 GB of RAM | vivian, serena (women), ryan, aiden (men) |
 | `chatterbox_female` | Chatterbox 500M on a reference clip we synthesise with Kokoro `af_heart` (no real person's voice); styles `calm`, `lively` | 15 to 25 minutes (CPU) | one synthetic American woman |
-| `gemini_tts` | Google Gemini speech models, free tier (hosted, **about 10 requests a day**); the whole script in ONE request, cached, capped, falls back to local Kokoro; needs `GEMINI_API_KEY` | seconds, no CPU; $0 free, about 0.6 cent a clip if paid | Sulafat, Aoede, Achird, Leda, Zephyr, Kore, Callirrhoe, Laomedeia, Vindemiatrix (women) |
+| `gemini_tts` | Google Gemini speech models, free tier (hosted, **about 10 requests a day**); the whole script AND the alternative hook lines in ONE request, cached, capped (8 a Pacific day by default), falls back to `kokoro_directed` `af_heart`; needs `GEMINI_API_KEY` | seconds, no CPU; $0 free, about 0.6 cent a clip if paid | Sulafat, Aoede, Achird, Leda, Zephyr, Kore, Callirrhoe, Laomedeia, Vindemiatrix (women) |
 
 The **read director** (`engine/hookyard_engine/direction.py`) prepares the script for any directed plug-in: one sentence at a time,
 short gaps inside a beat and a real pause between beats (longer after the hook and before the call to action), spoken forms
@@ -135,12 +135,12 @@ Word timings come from the same whisper.cpp alignment the edit stage uses. Model
 route only redraws the mouth of a still photo. `local_motion` (`gpu/motion_local.py`, Ampixa talkinghead, Apache-2.0: a
 distilled Ditto + LivePortrait) animates the whole head from the voice: head turns and nods, blinks, brows, and a
 clearly opening mouth; shoulders and background stay still. Body chunks are pieces of ONE motion timeline computed from
-the whole voice track, so parallel film jobs join without a jump. Settings: `HOOKYARD_MOTION_RENDERER=realtime|full`,
+the whole voice track, so parallel film jobs join without a jump. Settings: `HOOKYARD_MOTION_RENDERER=full|realtime` (default **full** since `quality-v2`: sharper, about 3x the compute),
 `HOOKYARD_MOTION_HEAD` (head-motion strength, default 1.0), `HOOKYARD_MOTION_GESTURES=auto|none`,
-`HOOKYARD_MOTION_WEIGHTS` (default `~/hk-models/talkinghead`, about 170 MB from Hugging Face at a pinned revision,
+`HOOKYARD_MOTION_WEIGHTS` (default `~/hk-models/talkinghead`, about 250 MB (full) or 170 MB (realtime) from Hugging Face at a pinned revision,
 downloaded in the job; no Actions cache needed). `HOOKYARD_AVATAR=auto` picks Modal when allowed, else `local_motion` when
 its package and weights are present, else `local_musetalk`; `HOOKYARD_AVATAR_FREE=musetalk|motion` forces one. In the
-make-video trigger file: `presenter=motion|musetalk` (default motion). `mode=remake` + `remake=<ci/remakes/name>`
+make-video trigger file: `presenter=auto|motion|musetalk` (default auto = motion). `mode=remake` + `remake=<ci/remakes/name>`
 re-films an approved script with the same voice WITHOUT the database (no rows, no LLM) and adds the new file next to the
 old one on `samples`. Bake-off: `presenter-ab.yml` (trigger `ci/triggers/presenter-ab.json`), measures in
 `ci/presenter_metrics.py` (proxies).
@@ -181,3 +181,25 @@ python -m hookyard_engine.worker --drain     # run all due jobs, then exit
 - Recommended repository settings: Actions > "Fork pull request workflows from outside collaborators": require approval for all; keep the default token read-only for workflows that do not declare permissions; protect `main` (reviews required) so a schedule cannot run changed code unreviewed; keep secrets as repository or environment secrets, never in files.
 - The `ci-status` and `samples` branches are public too: they hold run summaries and sample videos (no secrets, error text is scrubbed). Third-party brand kits are never committed: put them in a private directory and point `HOOKYARD_BRANDS_DIR` at it. The only brand kit in this repo is the fictional `brands/sample-spec-test.json`.
 - Account names in the docs are placeholders (`<owner>`, `<vercel-team>`, `<modal-workspace>`).
+
+## Choosing voice and presenter, and what a video costs (quality-v2)
+
+The owner's pick after two rounds of A/B clips: **voice A = Gemini TTS `Sulafat`** with a warm, upbeat American woman's style note, and the **moving presenter** (`local_motion`, Ampixa talkinghead on a CPU) with the sharper **`full` renderer**.
+Those are the defaults of `make-video` and `engine-run`. Change them in `ci/triggers/make-video` (second line onwards, `key=value`):
+
+| Line | Values | Default |
+|---|---|---|
+| `voice=` | `gemini_tts`, `kokoro_directed` (natural style, `af_heart`), `kokoro` | `gemini_tts` |
+| `presenter=` | `auto` (= motion), `motion`, `musetalk` (mouth only, fallback) | `auto` |
+| `renderer=` | `full`, `realtime` (about a third of the compute, softer) | `full` |
+| `gemini_daily=` | most Gemini speech requests per Pacific-time day | `8` (the free tier is reported to allow about 10) |
+| `gemini_seed=2026-12-12:2` | requests already used that day by something outside the ledger | none |
+| `max_minutes=` | refuse to film above this runner-minute estimate | `150` |
+| `samples=` | folder on the `samples` branch | `real/<slug>` (replaced by a normal run) |
+| `mode=` | `script` (read the script first), `voice` (script + voice, one request at most, no filming), `full`, `remake` | `full` |
+
+Outside the trigger file: `HOOKYARD_VOICE`, `HOOKYARD_GEMINI_VOICE`, `HOOKYARD_GEMINI_TTS_STYLE`, `HOOKYARD_GEMINI_TTS_DAILY`, `HOOKYARD_GEMINI_LEDGER`,
+`HOOKYARD_TTS_CACHE_DIR`, `HOOKYARD_MOTION_RENDERER`, `HOOKYARD_AVATAR` (`auto` = Modal if allowed, else motion, else MuseTalk). `engine-run` reads the repository variables `HOOKYARD_VOICE` and `HOOKYARD_GEMINI_TTS_DAILY`;
+it still films only on Modal (parked while Modal is paused): filming on free runners is `make-video`.
+
+COSTBLOCK

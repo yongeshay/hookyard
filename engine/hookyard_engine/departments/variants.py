@@ -223,10 +223,10 @@ def make_variants(ref: BaseRef, clips: list[HookClip], store, work: str | Path, 
             made.append(p.letter)
         except Exception as exc:  # noqa: BLE001 - one bad variant must not stop the others
             store.failed(p, type(exc).__name__ + ": " + str(exc)[:200])
-            failed.append({"letter": p.letter, "error_class": type(exc).__name__})
+            failed.append({"letter": p.letter, "error_class": type(exc).__name__, "error": str(exc)[:200]})
         if pace:
             pace(p)
-    return {"made": made, "failed": failed, "skipped_done": skipped, "dropped_over_20": dropped, **variantlog.summary(store.existing())}
+    return {"made": made, "made_failed": failed, "failed": failed, "skipped_done": skipped, "dropped_over_20": dropped, **variantlog.summary(store.existing())}
 
 
 # ------------------------------------------------------------------- job handler ----------------------------------------------------
@@ -321,9 +321,11 @@ def make(ctx, payload):
         db = DbStore(ctx, video["id"], store, root)
         db.spec_test = bool(meta.get("spec_test"))
         summary = make_variants(ref, clips, db, root / "work", limit=len(hooks))
+        summary["failed_detail"] = list(summary.get("made_failed") or [])
         ctx.log("Hook swapper", f"1 video, {summary['done']} hooks done, {summary['failed']} failed")
     if summary["failed"]:
-        raise MediaError(f"{summary['failed']} variants failed; the {summary['done']} finished ones are kept and will not be redone")
+        why = "; ".join(f"{f['letter']}: {f.get('error_class')} {f.get('error', '')}" for f in summary["failed_detail"])[:600]
+        raise MediaError(f"{summary['failed']} variants failed ({why}); the {summary['done']} finished ones are kept and will not be redone")
     if _stops_here(ctx, video):
         return {"variants": summary["done"], "spec_test": True, "publishing": "never (spec test)"}
     ctx.next_job("publishing.queue", {"video_id": video["id"]}, str(video["id"]))
