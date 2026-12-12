@@ -5,15 +5,15 @@
   "nonce": "q2",
   "mode": "voice",
   "ok": true,
-  "started_at": "2026-12-12T12:48:13.996540+00:00",
+  "started_at": "2026-12-12T12:53:25.973186+00:00",
   "error_classes": [],
   "sandbox": true,
   "modal": "not used",
   "profile": {
     "profile_id": 4,
-    "created": true,
+    "created": false,
     "kit_id": 6,
-    "changed": true,
+    "changed": false,
     "slug": "sample-spec-test",
     "spec_test": true,
     "banned_categories": [
@@ -219,113 +219,93 @@
     "words": 66,
     "angle": "myth"
   },
+  "voice_reread": true,
   "voice": {
-    "model": null,
-    "split": null,
+    "model": "gemini-3.8-flash-tts",
+    "split": "whisper.cpp guide + nearest silence",
     "tempo": 1.0,
-    "engine": "kokoro-82m+director",
-    "fallback": {
-      "style": "natural",
-      "voice": "af_bella",
-      "plugin": "kokoro_directed",
-      "reason": "the take could not be cut: parts overlap in time",
-      "requested": "gemini_tts"
+    "engine": "gemini-tts",
+    "fallback": null,
+    "requests": 0,
+    "voice_id": "Sulafat",
+    "cache_hit": true,
+    "daily_used": 3,
+    "split_info": {
+      "cuts_s": [
+        24.18,
+        27.73
+      ],
+      "guide_s": [
+        24.48,
+        28.01
+      ],
+      "total_s": 30.77,
+      "silences": [
+        [
+          2.22,
+          2.43
+        ],
+        [
+          3.7,
+          4.2
+        ],
+        [
+          9.13,
+          9.5
+        ],
+        [
+          11.0,
+          11.32
+        ],
+        [
+          14.26,
+          14.68
+        ],
+        [
+          19.5,
+          19.75
+        ],
+        [
+          20.72,
+          21.32
+        ],
+        [
+          23.88,
+          24.48
+        ],
+        [
+          27.55,
+          27.91
+        ]
+      ]
     },
-    "requests": 1,
-    "voice_id": "af_bella",
-    "cache_hit": null,
-    "daily_used": null,
-    "daily_limit": null,
-    "request_log": [
-      {
-        "s": 9.3,
-        "http": 200,
-        "model": "gemini-3.8-flash-tts",
-        "shape": "interactions",
-        "status": null
-      }
-    ],
+    "daily_limit": 6,
+    "request_log": [],
     "timing_source": "whisper.cpp"
   },
   "llm": {
     "plugin": "gemini",
-    "calls": 8,
+    "calls": 0,
     "retries": 0,
     "model": "gemini-3.5-flash-lite"
   },
   "stages": {
-    "trends.scan": {
-      "runs": 1,
-      "wall_s": 3.1,
-      "failed": 0
-    },
-    "scripts.hooks": {
-      "runs": 1,
-      "wall_s": 14.3,
-      "failed": 0
-    },
-    "scripts.scripts": {
-      "runs": 1,
-      "wall_s": 15.5,
-      "failed": 0
-    },
-    "creators.cast": {
-      "runs": 1,
-      "wall_s": 0.8,
-      "failed": 0
-    },
     "voice.synthesize": {
       "runs": 1,
-      "wall_s": 42.8,
+      "wall_s": 8.2,
       "failed": 0
     }
   },
   "job_runs": [
     {
-      "type": "trends.scan",
-      "job_id": 71,
-      "wall_s": 3.1,
-      "status": "done",
-      "attempts": 1,
-      "error_class": null,
-      "error": null
-    },
-    {
-      "type": "scripts.hooks",
-      "job_id": 72,
-      "wall_s": 14.3,
-      "status": "done",
-      "attempts": 1,
-      "error_class": null,
-      "error": null
-    },
-    {
-      "type": "scripts.scripts",
-      "job_id": 73,
-      "wall_s": 15.5,
-      "status": "done",
-      "attempts": 1,
-      "error_class": null,
-      "error": null
-    },
-    {
-      "type": "creators.cast",
-      "job_id": 74,
-      "wall_s": 0.8,
-      "status": "done",
-      "attempts": 1,
-      "error_class": null,
-      "error": null
-    },
-    {
       "type": "voice.synthesize",
       "job_id": 75,
-      "wall_s": 42.8,
+      "wall_s": 8.2,
       "status": "done",
       "attempts": 1,
       "error_class": null,
       "error": null
     }
   ],
-  "wall_s": 79.9
+  "wall_s": 9.8
 }
