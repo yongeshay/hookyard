@@ -24,6 +24,7 @@ SPEED = {"natural": {}, "neutral": {"hook": 1.03, "cta": 0.96}, "expressive": {"
 
 class Plugin(DirectedVoice):
     name = "kokoro_directed"
+    NATURAL_VOICE = NATURAL_VOICE          # the voice of the `natural` style (the Gemini fallback reads it from here)
     rate = core.SAMPLE_RATE
     STYLES = SPEED
 

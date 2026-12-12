@@ -128,7 +128,7 @@ def synthesize(ctx, payload):
     return {"voice_track_id": track_id, "duration_s": audio.duration_s, "speed": speed, "hooks_read": len(hook_audio),
             "timed_words": timed,
             "voice": {"engine": meta.get("engine"), "voice_id": voice_id, "model": meta.get("model"), "requests": meta.get("requests_used"),
-                      "cache_hit": meta.get("cache_hit"), "timing_source": meta.get("timing_source"), "split": meta.get("split"),
+                      "cache_hit": meta.get("cache_hit"), "timing_source": meta.get("timing_source"), "split": meta.get("split"), "split_info": meta.get("split_info"),
                       "tempo": meta.get("tempo"), "daily_used": meta.get("daily_used"), "daily_limit": meta.get("daily_limit"),
                       "request_log": [{k: r.get(k) for k in ("model", "shape", "http", "status", "s")} for r in (meta.get("request_log") or (meta.get("fallback") or {}).get("request_log") or [])],
                       "fallback": meta.get("fallback") and {k: v for k, v in meta["fallback"].items() if k != "request_log"}}}

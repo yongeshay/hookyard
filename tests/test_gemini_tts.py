@@ -208,7 +208,7 @@ def test_the_cut_follows_whisper_word_times_when_they_exist(plug, monkeypatch):
     def fake_words(wav, spoken):          # 0.3 s a word, 0.9 s after the last word of each part
         out, t = [], 0.0
         sizes = [len(v) for v in fake_words.sizes]
-        edges = {sum(sizes[:k + 1]) for k in range(len(sizes))}
+        edges = {sum(sizes[:k + 1]) for k in range(len(sizes))} if len(spoken) == sum(sizes) else set()
         for i, w in enumerate(spoken, 1):
             out.append({"word": w, "start": round(t, 3), "end": round(t + 0.25, 3)})
             t += 0.3 + (0.9 if i in edges else 0.0)
@@ -227,9 +227,10 @@ def test_the_cut_follows_whisper_word_times_when_they_exist(plug, monkeypatch):
     wav = interactions_reply(three_part_wav())
     script_posts(plug, [wav])
     base, hooks = plug.read_bundle(SCRIPT, HOOKS, "Sulafat", pronunciations=PRON, window=None)
-    assert parts_seen == [3] and base.meta["split"] == "whisper.cpp" and base.meta["timing_source"] == "whisper.cpp"
-    n = len(base.meta["words"])
-    assert base.meta["words"][0]["start"] < 0.1 and abs(base.meta["words"][-1]["end"] - (n * 0.3 + 0.9 - 0.05)) < 1.0
+    assert parts_seen == [3] and base.meta["split"] == "whisper.cpp guide + nearest silence" and base.meta["timing_source"] == "whisper.cpp"
+    assert base.meta["split_info"]["cuts_s"] and not base.meta["split_info"].get("guide_unusable")
+    assert abs(base.meta["split_info"]["cuts_s"][0] - 9.3) < 0.3 and abs(base.meta["split_info"]["cuts_s"][1] - 11.9) < 0.3      # the middle of the gaps (after the 0.6 s tightening)
+    assert base.meta["words"][0]["start"] < 0.1
     assert [w["word"] for w in hooks["11"].meta["words"]][:2] == ["Check", "your"] and hooks["11"].meta["words"][0]["start"] < 0.1
     assert hooks["12"].meta["words"][-1]["word"] == "plan"
 
@@ -343,3 +344,17 @@ def test_make_video_and_engine_run_default_to_the_owners_voice_and_presenter(mon
     assert "GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}" in mk and "branches: [main, dev, quality-v2" in mk
     er = (root / "engine-run.yml").read_text()
     assert "GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}" in er and "HOOKYARD_VOICE: ${{ vars.HOOKYARD_VOICE || 'gemini_tts' }}" in er
+
+
+def test_an_alignment_that_puts_a_part_before_the_end_of_the_previous_one_is_not_trusted_the_silences_cut_instead(plug, monkeypatch):
+    import re
+    import plugins.voice._directed as dd
+
+    def confused(wav, spoken):            # every word 0.2 s apart, and the whole take thinks the hooks repeat the script's start
+        return [{"word": w, "start": round(0.2 * i, 3), "end": round(0.2 * i + 0.15, 3)} for i, w in enumerate(spoken)] \
+            if len(spoken) < 20 else [{"word": w, "start": 0.2 * (i % 9), "end": 0.2 * (i % 9) + 0.15} for i, w in enumerate(spoken)]
+    monkeypatch.setattr(dd, "whisper_words", confused)
+    script_posts(plug, [interactions_reply(three_part_wav())])
+    base, hooks = plug.read_bundle(SCRIPT, HOOKS, "Sulafat", pronunciations=PRON, window=None)
+    assert base.meta["fallback"] is None and base.meta["split"] == "longest silences"
+    assert "guide_unusable" in base.meta["split_info"] and len(plug.calls) == 1 and set(hooks) == {"11", "12"}

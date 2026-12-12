@@ -2,4 +2,4 @@ sample-spec-test
 nonce=q2
 mode=voice
 gemini_daily=6
-gemini_seed=2026-12-12:2
+# rerun 2: the same script; the voice is re-read from the cached Gemini audio (no new request expected)

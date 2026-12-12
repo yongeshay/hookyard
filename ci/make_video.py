@@ -324,15 +324,15 @@ def cmd_prepare(a) -> int:
         queue.enqueue(conn, "creators.cast", {"script_id": best["id"], "batch_key": batch, "variants": VARIANTS},
                       profile_id=pid, is_demo=False, idempotency_key=f"creators.cast:{pid}:{best['id']}")
         drain(conn, plugins, pid, PREP_TYPES[3:], runs)
+        if a.reuse:
+            st["reedit"] = reopen_for_reedit(conn, pid, best["id"], batch)
+        job = film_job(conn, plugins, pid, best["id"], runs, st)      # re-reads the voice (from the speech cache) when this run has no files
         st["voice"] = voice_report(conn, pid, best["id"])
         if settings.plugin_name("voice") == "gemini_tts" and not st["voice"].get("fallback") and st["voice"].get("timing_source") != "whisper.cpp":
             raise RuntimeError(f"Gemini word timings are not from whisper.cpp ({st['voice'].get('timing_source')}): captions need real timings")
-        if a.mode == "voice":                       # stop after the voice: one speech request, no filming
+        if a.mode == "voice":                       # stop after the voice: one speech request at most, no filming
             st["ok"] = True
             return 0
-        if a.reuse:
-            st["reedit"] = reopen_for_reedit(conn, pid, best["id"], batch)
-        job = film_job(conn, plugins, pid, best["id"], runs, st)
         p = job["payload"]
         store = plugins.storage
         avatar = plugins.avatar

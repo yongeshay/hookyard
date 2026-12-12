@@ -384,7 +384,7 @@ class Plugin(d.DirectedVoice):
             tempo = min(MAX_TEMPO, len(base_pcm) / RATE / window[1])
             base_pcm = d.stretch(base_pcm, RATE, tempo)
             base_words = [{**w, "start": round(w["start"] / tempo, 3), "end": round(w["end"] / tempo, 3)} for w in base_words]
-        common = dict(split=parts.method, timing_source=parts.timing, bundle_parts=len(parts), synth_s=round(time.monotonic() - t0, 1))
+        common = dict(split=parts.method, split_info=parts.info, timing_source=parts.timing, bundle_parts=len(parts), synth_s=round(time.monotonic() - t0, 1))
         base = Media(d.wav_bytes(base_pcm, RATE), duration_s=round(len(base_pcm) / RATE, 3), mime="audio/wav",
                      meta=self._meta(voice, info, words=base_words, tempo=round(tempo, 3), pauses_s=[round(p, 2) for p in base_pause],
                                      read_text=text, **common))
@@ -398,33 +398,20 @@ class Plugin(d.DirectedVoice):
     class _Parts(list):
         method = "whisper.cpp"
         timing = "whisper.cpp"
+        info: dict = {}
 
     def _split(self, wav: bytes, readings: list[direction.Reading]) -> "Plugin._Parts":
-        """Cut one take into one piece per reading: [(pcm float32 with 10 ms fades, words timed from the piece's start, pauses)]."""
+        """Cut one take into one piece per reading: [(pcm float32 with fades, words timed from the piece's start, pauses)].
+        Where to cut: whisper.cpp's alignment of the whole take gives a guess for every boundary, the nearest real silence (within 2 s)
+        is the cut; with no usable guess the longest silences after the script's share of the take are used. Every piece is then
+        timed again on its own (whisper.cpp), so one bad stretch of the alignment cannot spoil another piece's captions."""
         import numpy as np
         raw = pcm_from_wav(wav)
         x = d.level(d.trim_edges(raw, RATE), 0.55)
         x, _ = tighten_pauses(x, RATE)
+        total = len(x) / RATE
         spoken = [re.findall(r"[A-Za-z0-9']+", r.text) for r in readings]
         flat = [w for part in spoken for w in part]
-        words = d.whisper_words(d.wav_bytes(x, RATE), flat)
-        parts = self._Parts()
-        total = len(x) / RATE
-        if words and len(words) == len(flat):
-            edges, i = [], 0
-            for part in spoken:
-                edges.append((words[i]["start"], words[i + len(part) - 1]["end"], words[i:i + len(part)]))
-                i += len(part)
-            cuts = [0.0] + [(edges[k][1] + edges[k + 1][0]) / 2 for k in range(len(edges) - 1)] + [total]
-            if any(edges[k][1] >= edges[k + 1][0] for k in range(len(edges) - 1)):
-                raise GeminiTTSError("the take could not be cut: parts overlap in time")
-            for k, (a, b, ws) in enumerate(edges):
-                lo, hi = max(cuts[k], a - 0.08), min(cuts[k + 1], b + 0.12)
-                seg = d.fade(x[int(lo * RATE):int(hi * RATE)].copy(), RATE)
-                parts.append((seg, [{"word": w["word"], "start": round(w["start"] - lo, 3), "end": round(w["end"] - lo, 3)} for w in ws], []))
-            return parts
-        # no whisper.cpp (or it heard something else): the longest silences after the script's share of the take
-        parts.method, parts.timing = "longest silences", "spread over each part"
         n = len(readings) - 1
         hop = int(0.010 * RATE)
         m = len(x) // hop
@@ -436,20 +423,56 @@ class Plugin(d.DirectedVoice):
                 j = i
                 while j < m and quiet[j]:
                     j += 1
-                if i > 0 and j < m and (j - i) * 0.010 >= 0.25:
+                if i > 0 and j < m and (j - i) * 0.010 >= 0.2:
                     runs.append((i * 0.010, j * 0.010))
                 i = j
             else:
                 i += 1
-        share = len(spoken[0]) / max(len(flat), 1)
-        later = [r for r in runs if r[0] > total * share * 0.6]
-        if len(later) < n:
-            raise GeminiTTSError(f"the take could not be cut: {len(later)} silences for {n} cuts")
-        picked = sorted(sorted(later, key=lambda r: r[0] - r[1])[:n])
-        bounds = [0.0] + [(a + b) / 2 for a, b in picked] + [total]
+        info: dict = {"total_s": round(total, 2), "silences": [[round(a, 2), round(b, 2)] for a, b in runs][:40]}
+        guide, words = None, d.whisper_words(d.wav_bytes(x, RATE), flat)
+        if words and len(words) == len(flat):
+            edges, k0 = [], 0
+            for part in spoken:
+                edges.append((words[k0]["start"], words[k0 + len(part) - 1]["end"]))
+                k0 += len(part)
+            guide = [(edges[k][1] + edges[k + 1][0]) / 2 for k in range(n)]
+            info["guide_s"] = [round(g, 2) for g in guide]
+            if any(edges[k][1] > edges[k + 1][0] + 0.05 for k in range(n)) or guide != sorted(guide):
+                info["guide_unusable"] = "alignment put a part before the end of the one in front of it"
+                guide = None
+        method = "whisper.cpp guide + nearest silence"
+        cuts: list[float] = []
+        if guide:
+            free = list(runs)
+            for g in guide:
+                near = sorted((r for r in free if abs((r[0] + r[1]) / 2 - g) <= 2.0), key=lambda r: abs((r[0] + r[1]) / 2 - g))
+                if near:
+                    r = near[0]
+                    free = [q for q in free if q[0] > r[1]]
+                    cuts.append((r[0] + r[1]) / 2)
+                else:
+                    cuts.append(g)
+            if cuts != sorted(cuts):
+                cuts = list(guide)
+        else:
+            method = "longest silences"
+            share = len(spoken[0]) / max(len(flat), 1)
+            later = [r for r in runs if r[0] > total * share * 0.6]
+            if len(later) < n:
+                raise GeminiTTSError(f"the take could not be cut: {len(later)} silences for {n} cuts ({json.dumps(info)[:300]})")
+            cuts = [(a + b) / 2 for a, b in sorted(sorted(later, key=lambda r: r[0] - r[1])[:n])]
+        info["cuts_s"] = [round(c, 2) for c in cuts]
+        bounds = [0.0] + cuts + [total]
+        parts = self._Parts()
+        parts.method, parts.info = method, info
+        timings = []
         for k, r in enumerate(readings):
-            seg = d.fade(d.trim_edges(x[int(bounds[k] * RATE):int(bounds[k + 1] * RATE)], RATE), RATE)
-            parts.append((seg, d.spread_words(r.text, 0.0, len(seg) / RATE), []))
+            seg = d.trim_edges(x[int(bounds[k] * RATE):int(bounds[k + 1] * RATE)], RATE)
+            seg = d.fade(seg, RATE)
+            w = d.whisper_words(d.wav_bytes(seg, RATE), spoken[k])
+            timings.append("whisper.cpp" if w else "spread over each part")
+            parts.append((seg, w or d.spread_words(r.text, 0.0, len(seg) / RATE), []))
+        parts.timing = "whisper.cpp" if set(timings) == {"whisper.cpp"} else "spread over each part"
         return parts
 
     # -- the fallback ---------------------------------------------------------------------------------------------
