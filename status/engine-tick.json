@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-12T14:42:39.925215+00:00",
+  "by_status": {
+    "done": 3
+  },
+  "due_before": 3,
+  "error_classes": [],
+  "jobs_run": 3,
+  "ok": true,
+  "recorded_not_sent": true,
+  "sandbox": true,
+  "swept": {
+    "ad_test_approved": 0,
+    "apply_budgets": 3,
+    "claims_review_approved": 0,
+    "post_approved": 0
+  },
+  "wall_s": 3.2,
+  "workflow": "engine-tick"
+}
