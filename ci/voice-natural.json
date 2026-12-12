@@ -1,12 +1,11 @@
 {
   "branch": "voice-natural",
-  "commit": "c776dfff1b637c8676e330e245c652816debaae2",
+  "commit": "53ec068d826892c8e5e79c71bf437b5ddf6abe35",
+  "error": "no_junit_report",
   "failed": 0,
-  "failed_tests": [],
-  "failed_tests_more": 0,
-  "ok": true,
-  "passed": 632,
-  "skipped": 11,
-  "total": 643,
-  "ts": "2026-12-11T23:02:17.063347+00:00"
+  "ok": false,
+  "passed": 0,
+  "skipped": 0,
+  "total": 0,
+  "ts": "2026-12-12T12:32:39.577855+00:00"
 }
