@@ -1,19 +1,17 @@
 {
-  "added": 80,
-  "by_source": {
-    "seed": 80
-  },
+  "added": 0,
+  "by_source": {},
   "commit": "2e4508f0cfba8b3c5f8187ee2913091f588a2d52",
   "database": "live",
   "error_classes": [],
   "ok": true,
   "profiles": 2,
-  "skipped_existing": 0,
+  "skipped_existing": 80,
   "source_status": {
     "meta_ads": "inactive: META_AD_LIBRARY_TOKEN not set",
     "seed": "ok: 40 rows (seed library, not live)",
     "youtube": "inactive: YOUTUBE_API_KEY not set"
   },
   "trends_plugin": "auto",
-  "ts": "2026-12-16T00:34:05.062607+00:00"
+  "ts": "2026-12-16T15:29:47.917188+00:00"
 }
