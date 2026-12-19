@@ -12,8 +12,9 @@ name: engine-run
 # with nothing to do installs nothing and takes under a minute. GitHub runs `schedule:` only from the default branch.
 # Result: status/engine-run.json on ci-status (counts and error class names only).
 on:
-  schedule:
-    - cron: "41 */6 * * *"
+  # schedule paused by the owner on 2026-12-19 (run by hand with "Run workflow"):
+  # schedule:
+#    - cron: "41 */6 * * *"
   workflow_dispatch:
 
 permissions:

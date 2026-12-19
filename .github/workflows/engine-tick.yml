@@ -8,8 +8,9 @@ name: engine-tick
 # Every 3 hours (was 30 minutes) to protect the free Actions minutes; engine-run.yml also sweeps approvals every 6 hours.
 # Result: status/engine-tick.json on ci-status.
 on:
-  schedule:
-    - cron: "7 */3 * * *"
+  # schedule paused by the owner on 2026-12-19 (run by hand with "Run workflow"):
+  # schedule:
+#    - cron: "7 */3 * * *"
   workflow_dispatch:
   push:
     paths: ["ci/triggers/engine-tick"]

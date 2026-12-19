@@ -14,8 +14,9 @@ on:
     paths:
       - "ci/smoke-trigger.txt"
       - "ci/probe-trigger.txt"
-  schedule:
-    - cron: "23 4 * * *"   # daily, 04:23 UTC (off-peak)
+  # schedule paused by the owner on 2026-12-19 (run by hand with "Run workflow"):
+  # schedule:
+#    - cron: "23 4 * * *"   # daily, 04:23 UTC (off-peak)
 
 permissions:
   contents: write
